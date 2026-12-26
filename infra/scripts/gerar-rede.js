@@ -1,6 +1,6 @@
 // Gera, em infra/generated, tudo o que a rede QBFT precisa para subir: gênese, chaves dos
-// validadores, contas de desenvolvimento, realm do Keycloak, chave do swarm IPFS e o arquivo Compose
-// dos validadores.
+// validadores, contas de desenvolvimento, realm do Keycloak, certificados TLS, chaves do IPFS e do
+// OpenBao e o arquivo Compose dos validadores.
 //
 // Uso: node infra/scripts/gerar-rede.js [--validadores 4] [--periodo 1]
 "use strict";
@@ -10,6 +10,7 @@ const { existsSync, mkdirSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
 const { parseArgs } = require("node:util");
 const { Wallet, concat, encodeRlp, zeroPadValue } = require("ethers");
+const { gerarCertificados } = require("./certificados.js");
 
 const INFRA = path.join(__dirname, "..");
 const BESU_IMAGE = "hyperledger/besu:26.12.1";
@@ -129,8 +130,7 @@ function realm(contas) {
   return {
     realm: "rehab",
     enabled: true,
-    // Só para desenvolvimento local; TLS entra no M3.
-    sslRequired: "none",
+    sslRequired: "all",
     roles: { realm: [...new Set(Object.values(USUARIOS).map((u) => u.papel))].map((name) => ({ name })) },
     clients: [
       {
@@ -182,12 +182,13 @@ function gerarRede({ validadores, periodo }) {
     contas,
     realm: realm(contas),
     swarmKey: `/key/swarm/psk/1.0.0/\n/base16/\n${randomBytes(32).toString("hex")}\n`,
+    seloDoCofre: randomBytes(32).toString("base64"),
     compose: compose(validadores),
     rede: { chainId: CHAIN_ID, validadores, periodoSegundos: periodo, imagem: BESU_IMAGE },
   };
 }
 
-function gravar(rede, destino) {
+function gravar(rede, certificados, destino) {
   const json = (valor) => `${JSON.stringify(valor, null, 2)}\n`;
   const gravarEm = (nome, conteudo) => writeFileSync(path.join(destino, nome), conteudo);
 
@@ -201,11 +202,14 @@ function gravar(rede, destino) {
   gravarEm("contas.json", json(rede.contas));
   gravarEm("keycloak-realm.json", json(rede.realm));
   gravarEm("swarm.key", rede.swarmKey);
+  gravarEm("openbao-selo.key", rede.seloDoCofre);
+  mkdirSync(path.join(destino, "tls"), { recursive: true });
+  for (const [nome, conteudo] of Object.entries(certificados)) gravarEm(`tls/${nome}`, conteudo);
   gravarEm("compose.validadores.json", json(rede.compose));
   gravarEm("rede.json", json(rede.rede));
 }
 
-function main() {
+async function main() {
   const { values } = parseArgs({
     options: {
       validadores: { type: "string", default: "4" },
@@ -220,7 +224,7 @@ function main() {
     validadores: Number(values.validadores),
     periodo: Number(values.periodo),
   });
-  gravar(rede, destino);
+  gravar(rede, await gerarCertificados(), destino);
   // Faz "docker compose", dentro de infra/, carregar também o arquivo dos validadores.
   writeFileSync(
     path.join(INFRA, ".env"),
@@ -237,10 +241,8 @@ function main() {
 module.exports = { gerarRede, gravar };
 
 if (require.main === module) {
-  try {
-    main();
-  } catch (erro) {
+  main().catch((erro) => {
     console.error(`Erro: ${erro.message}`);
     process.exit(1);
-  }
+  });
 }

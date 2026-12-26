@@ -5,12 +5,15 @@ cd "$(dirname "$0")/.."
 
 if [ ! -f generated/genesis.json ]; then
   node scripts/gerar-rede.js
-elif [ ! -f generated/keycloak-realm.json ]; then
+elif [ ! -f generated/tls/ca.crt ]; then
   echo "A rede em infra/generated é de uma versão anterior. Apague-a com: npm run rede:parar -- --limpar" >&2
   exit 1
 fi
 
 docker compose up -d
+
+# Faz o Node confiar na autoridade local criada por gerar-rede.js.
+export NODE_EXTRA_CA_CERTS="$PWD/generated/tls/ca.crt"
 
 # esperar <descrição> <segundos> <comando...>
 esperar() {
@@ -26,6 +29,7 @@ esperar() {
   echo "ok: $descricao"
 }
 
+https() { curl -fsS -m 10 --cacert generated/tls/ca.crt "$1"; }
 ipfs_responde() { curl -fsS -m 5 -X POST "http://127.0.0.1:$1/api/v0/id"; }
 
 ligar_ipfs() {
@@ -39,6 +43,7 @@ esperar "rede Besu (produzindo blocos)" 180 node scripts/verificar-rede.js
 esperar "ipfs-node-1" 60 ipfs_responde 5001
 esperar "ipfs-node-2" 60 ipfs_responde 5002
 esperar "ligação entre os nós IPFS" 60 ligar_ipfs
-esperar "hapi-fhir" 300 curl -fsS -m 10 http://127.0.0.1:8081/fhir/metadata
-esperar "keycloak" 180 curl -fsS -m 5 http://127.0.0.1:8080/realms/rehab
+esperar "hapi-fhir" 300 https https://127.0.0.1:8081/fhir/metadata
+esperar "keycloak" 180 https https://127.0.0.1:8443/realms/rehab
+esperar "openbao (inicializado e aberto)" 90 node scripts/configurar-cofre.js
 echo "Ambiente no ar."
