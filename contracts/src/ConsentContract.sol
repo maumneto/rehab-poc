@@ -56,6 +56,8 @@ contract ConsentContract is IConsentContract {
 
     /// @inheritdoc IConsentContract
     function checkAccess(address patient, address grantee, bytes32 resourceType) external view returns (bool) {
+        if (patient == grantee) return true;
+
         bytes32[] storage ids = _policiesByPair[patient][grantee];
         uint256 total = ids.length;
         for (uint256 i = 0; i < total; ++i) {

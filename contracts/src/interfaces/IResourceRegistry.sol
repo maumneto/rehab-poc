@@ -42,4 +42,7 @@ interface IResourceRegistry {
 
     /// @notice Registro de um recurso, inclusive se já eliminado.
     function getResource(bytes32 resourceId) external view returns (ResourceRecord memory);
+
+    /// @notice Identificadores de todos os recursos do paciente, inclusive os eliminados (ADR 012).
+    function getResources(address patient) external view returns (bytes32[] memory);
 }
