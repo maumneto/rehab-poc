@@ -1,0 +1,18 @@
+{
+  "name": "rehab-poc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prova de conceito da arquitetura de referência REHAB",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "workspaces": ["contracts", "infra"],
+  "scripts": {
+    "test": "npm test --workspaces --if-present",
+    "coverage": "npm run coverage -w contracts",
+    "rede:gerar": "node infra/scripts/gerar-rede.js",
+    "rede:subir": "bash infra/scripts/subir.sh",
+    "rede:parar": "bash infra/scripts/parar.sh",
+    "contratos:implantar": "npm run deploy:besu -w contracts",
+    "contratos:fumaca": "npm run smoke:besu -w contracts"
+  }
+}
