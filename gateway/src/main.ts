@@ -1,0 +1,54 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { OidcAuth } from "./adapters/auth/oidc.ts";
+import { HapiValidator } from "./adapters/fhir/hapi.ts";
+import { FileAccounts, type AccountsFile } from "./adapters/keys/accounts.ts";
+import { FileKeyStore } from "./adapters/keys/file.ts";
+import { BesuLedger } from "./adapters/ledger/besu.ts";
+import { IpfsStorage } from "./adapters/storage/ipfs.ts";
+import { buildApp } from "./http/app.ts";
+
+const { env } = process;
+const generated = env.REHAB_GENERATED_DIR ?? path.join(import.meta.dirname, "../../infra/generated");
+
+function load<T>(name: string, hint: string): T {
+  const file = path.join(generated, name);
+  if (!existsSync(file)) {
+    console.error(`Não encontrei ${file}. Rode antes: ${hint}`);
+    process.exit(1);
+  }
+  return JSON.parse(readFileSync(file, "utf8")) as T;
+}
+
+const contas = load<AccountsFile>("contas.json", "npm run rede:subir");
+const contratos = load<{
+  chainId: number;
+  ConsentContract: string;
+  AuditContract: string;
+  ResourceRegistry: string;
+}>("contratos.json", "npm run contratos:implantar");
+
+const ledger = new BesuLedger({
+  url: env.BESU_RPC_URL ?? "http://127.0.0.1:8545",
+  chainId: contratos.chainId,
+  contracts: contratos,
+  gatewayKey: contas.gateway!.privateKey,
+  userKeys: new Map(Object.values(contas).map((conta) => [conta.address, conta.privateKey])),
+});
+
+const app = buildApp(
+  {
+    ledger,
+    storage: new IpfsStorage(env.IPFS_API_URL ?? "http://127.0.0.1:5001"),
+    fhir: new HapiValidator(env.FHIR_VALIDATOR_URL ?? "http://127.0.0.1:8081/fhir"),
+    auth: new OidcAuth(env.OIDC_ISSUER ?? "http://127.0.0.1:8080/realms/rehab", "rehab-gateway"),
+    keys: new FileKeyStore(path.join(generated, "chaves")),
+    accounts: new FileAccounts(contas),
+  },
+  { logger: true },
+);
+app.addHook("onClose", async () => ledger.close());
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => void app.close());
+
+await app.listen({ host: env.HOST ?? "127.0.0.1", port: Number(env.PORT ?? 3000) });
