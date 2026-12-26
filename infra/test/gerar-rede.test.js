@@ -31,6 +31,18 @@ test("cada enode aponta para o IP do próprio validador", () => {
   });
 });
 
+test("cada usuário do Keycloak corresponde a uma conta, com o mesmo sub e papel", () => {
+  const { realm, contas } = gerarRede({ validadores: 4, periodo: 1 });
+  assert.equal(realm.users.length, 5);
+  for (const usuario of realm.users) {
+    const conta = contas[usuario.username];
+    assert.equal(usuario.id, conta.sub);
+    assert.deepEqual(usuario.realmRoles, [conta.papel]);
+    assert.equal(usuario.credentials[0].value, conta.senha);
+  }
+  assert.equal(new Set(Object.values(contas).map((c) => c.address)).size, 7);
+});
+
 test("recusa menos de 4 validadores e valores inválidos", () => {
   assert.throws(() => gerarRede({ validadores: 3, periodo: 1 }), /--validadores/);
   assert.throws(() => gerarRede({ validadores: NaN, periodo: 1 }), /--validadores/);

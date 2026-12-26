@@ -5,6 +5,9 @@ cd "$(dirname "$0")/.."
 
 if [ ! -f generated/genesis.json ]; then
   node scripts/gerar-rede.js
+elif [ ! -f generated/keycloak-realm.json ]; then
+  echo "A rede em infra/generated é de uma versão anterior. Apague-a com: npm run rede:parar -- --limpar" >&2
+  exit 1
 fi
 
 docker compose up -d
@@ -37,4 +40,5 @@ esperar "ipfs-node-1" 60 ipfs_responde 5001
 esperar "ipfs-node-2" 60 ipfs_responde 5002
 esperar "ligação entre os nós IPFS" 60 ligar_ipfs
 esperar "hapi-fhir" 300 curl -fsS -m 10 http://127.0.0.1:8081/fhir/metadata
+esperar "keycloak" 180 curl -fsS -m 5 http://127.0.0.1:8080/realms/rehab
 echo "Ambiente no ar."

@@ -38,6 +38,18 @@ services:
     networks: [app]
     restart: unless-stopped
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?gere a rede com npm run rede:subir}
+    ports: ["127.0.0.1:8080:8080"]
+    volumes:
+      - ./generated/keycloak-realm.json:/opt/keycloak/data/import/rehab-realm.json:ro
+    networks: [app]
+    restart: unless-stopped
+
 networks:
   app: {}
   # Só tráfego entre validadores, para que a latência da QP04 afete apenas o consenso.
