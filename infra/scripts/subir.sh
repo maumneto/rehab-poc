@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Sobe o ambiente e espera até que tudo responda. Gera uma rede de 4 validadores se não houver uma.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+if [ ! -f generated/genesis.json ]; then
+  node scripts/gerar-rede.js
+fi
+
+docker compose up -d
+
+# esperar <descrição> <segundos> <comando...>
+esperar() {
+  local descricao=$1 limite=$2 inicio=$SECONDS
+  shift 2
+  until "$@" >/dev/null 2>&1; do
+    if [ $((SECONDS - inicio)) -ge "$limite" ]; then
+      echo "Falhou: $descricao não respondeu em ${limite} s. Veja: cd infra && docker compose logs" >&2
+      exit 1
+    fi
+    sleep 2
+  done
+  echo "ok: $descricao"
+}
+
+ipfs_responde() { curl -fsS -m 5 -X POST "http://127.0.0.1:$1/api/v0/id"; }
+
+ligar_ipfs() {
+  local id
+  id=$(docker compose exec -T ipfs-node-1 ipfs id -f '<id>')
+  docker compose exec -T ipfs-node-2 ipfs bootstrap add "/dns4/ipfs-node-1/tcp/4001/p2p/$id"
+  docker compose exec -T ipfs-node-2 ipfs swarm connect "/dns4/ipfs-node-1/tcp/4001/p2p/$id"
+}
+
+esperar "rede Besu (produzindo blocos)" 180 node scripts/verificar-rede.js
+esperar "ipfs-node-1" 60 ipfs_responde 5001
+esperar "ipfs-node-2" 60 ipfs_responde 5002
+esperar "ligação entre os nós IPFS" 60 ligar_ipfs
+esperar "hapi-fhir" 300 curl -fsS -m 10 http://127.0.0.1:8081/fhir/metadata
+echo "Ambiente no ar."
