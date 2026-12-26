@@ -155,3 +155,35 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# ---------------------------------------------------------------------------
+# REHAB PoC
+# ---------------------------------------------------------------------------
+
+# Contratos (Hardhat)
+contracts/artifacts/
+contracts/cache/
+contracts/typechain-types/
+contracts/coverage/
+contracts/coverage.json
+
+# Rede gerada por infra/scripts/gerar-rede.js (inclui chaves privadas) e
+# endereços dos contratos implantados
+infra/generated/
+
+# Chaves e certificados
+*.pem
+*.key
+*.p12
+
+# Dados sintéticos: versiona-se apenas o script de geração (requisitos, seção 11)
+synthetic-data/output/
+
+# Python (Slither, scripts de análise)
+.venv/
+__pycache__/
+
+# Sistema operacional e editores
+.DS_Store
+.idea/
+.vscode/
