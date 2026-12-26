@@ -1,14 +1,18 @@
 // Acesso ao ambiente em execução: tokens reais do Keycloak, API do gateway e contratos na rede Besu.
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { Contract, JsonRpcProvider, Wallet } from "ethers";
+import { Contract, JsonRpcProvider, Wallet, id as keccakId } from "ethers";
 
 const { env } = process;
 export const RAIZ = path.join(import.meta.dirname, "../../..");
-const GATEWAY = env.GATEWAY_URL ?? "http://127.0.0.1:3000";
-const EMISSOR = env.OIDC_ISSUER ?? "http://127.0.0.1:8080/realms/rehab";
-const VALIDADOR = env.FHIR_VALIDATOR_URL ?? "http://127.0.0.1:8081/fhir";
+const GATEWAY = env.GATEWAY_URL ?? "https://127.0.0.1:3000";
+const EMISSOR = env.OIDC_ISSUER ?? "https://127.0.0.1:8443/realms/rehab";
+const COFRE = env.OPENBAO_URL ?? "https://127.0.0.1:8200";
+// Os dois nós IPFS: um conteúdo eliminado não pode sobrar em nenhum.
+const NOS_IPFS = (env.IPFS_API_URLS ?? "http://127.0.0.1:5001,http://127.0.0.1:5002").split(",");
+const VALIDADOR = env.FHIR_VALIDATOR_URL ?? "https://127.0.0.1:8081/fhir";
 
 export type Usuario = "paciente" | "medicoA" | "medicoB" | "cuidador" | "sistemaExterno";
 type Conta = { address: string; privateKey: string; senha: string; referencia: string };
@@ -22,6 +26,7 @@ export function lerGerado<T>(nome: string): T {
 }
 
 export const contas = lerGerado<Record<Usuario | "gateway", Conta>>("contas.json");
+const cofre = lerGerado<{ token: string }>("cofre-gateway.json");
 const contratos = lerGerado<Record<string, string>>("contratos.json");
 
 export const provedor = new JsonRpcProvider(env.BESU_RPC_URL ?? "http://127.0.0.1:8545", undefined, {
@@ -54,7 +59,7 @@ export interface Resposta {
 
 export async function api(
   usuario: Usuario | null,
-  metodo: "GET" | "POST" | "DELETE",
+  metodo: "GET" | "POST" | "PUT" | "DELETE",
   rota: string,
   corpo?: unknown,
 ): Promise<Resposta> {
@@ -69,7 +74,8 @@ export async function api(
     headers: cabecalhos,
     body: corpo ? JSON.stringify(corpo) : undefined,
   });
-  return { status: resposta.status, corpo: await resposta.json() };
+  const texto = await resposta.text();
+  return { status: resposta.status, corpo: texto ? JSON.parse(texto) : null };
 }
 
 export function esperarStatus(resposta: Resposta, status: number, contexto: string) {
@@ -99,6 +105,9 @@ export async function errosDeConformidade(recurso: { resourceType: string }): Pr
 
 const abi = {
   ConsentContract: ["function revokeConsent(bytes32 policyId)"],
+  ResourceRegistry: [
+    "function getResource(bytes32 resourceId) view returns (tuple(bytes32 resourceId, address patient, bytes32 resourceType, string cid, bytes32 commitment, uint32 version, uint8 status))",
+  ],
   AuditContract: [
     "function logAccess(address requester, address patient, bytes32 resourceId, uint8 action, uint8 decision)",
   ],
@@ -122,6 +131,70 @@ export async function transacaoDireta(
   await provedor.waitForTransaction(transacao.hash, 1, 30_000);
   const recibo = await provedor.getTransactionReceipt(transacao.hash);
   return recibo!.status === 1 ? "aceita" : "revertida";
+}
+
+/** Registro do recurso, lido direto do contrato. */
+export async function registroNaCadeia(recurso: string) {
+  const contrato = new Contract(contratos.ResourceRegistry!, abi.ResourceRegistry, provedor);
+  const registro = await contrato.getFunction("getResource").staticCall(keccakId(recurso));
+  return {
+    cid: registro.cid as string,
+    compromisso: registro.commitment as string,
+    versao: Number(registro.version),
+    eliminado: registro.status === 1n,
+  };
+}
+
+/** Lê o conteúdo direto do IPFS, sem o gateway. */
+export async function conteudoNoIpfs(cid: string): Promise<string> {
+  const resposta = await fetch(`${NOS_IPFS[0]}/api/v0/cat?arg=${cid}`, { method: "POST" });
+  assert.ok(resposta.ok, `IPFS respondeu ${resposta.status}`);
+  return resposta.text();
+}
+
+/** Procura o bloco em cada nó, sem consultar a rede. Devolve quantos nós ainda o têm. */
+export async function nosComConteudo(cid: string): Promise<number> {
+  let total = 0;
+  for (const url of NOS_IPFS) {
+    const resposta = await fetch(`${url}/api/v0/block/stat?offline=true&arg=${cid}`, { method: "POST" });
+    const texto = await resposta.text();
+    if (resposta.ok) total++;
+    else assert.match(texto, /not found/, `resposta inesperada do IPFS: ${texto}`);
+  }
+  return total;
+}
+
+export async function chaveExiste(compromisso: string): Promise<boolean> {
+  const resposta = await fetch(`${COFRE}/v1/rehab/conteudo/${compromisso}`, {
+    headers: { "x-vault-token": cofre.token },
+  });
+  assert.ok([200, 404].includes(resposta.status), `o cofre respondeu ${resposta.status}`);
+  return resposta.status === 200;
+}
+
+/**
+ * Age sobre um contêiner: "stop", "start" ou "sh" (executa um script dentro dele).
+ * REHAB_COMANDO_SERVICO permite usar outro programa quando os serviços não rodam em Docker.
+ */
+export function servico(acao: "stop" | "start" | "sh", nome: string, script = "") {
+  const externo = env.REHAB_COMANDO_SERVICO;
+  const [programa, ...argumentos] = externo
+    ? [externo, acao, nome, script]
+    : acao === "sh"
+      ? ["docker", "compose", "exec", "-T", nome, "sh", "-c", script]
+      : ["docker", "compose", acao, nome];
+  execFileSync(programa!, argumentos, { cwd: path.join(RAIZ, "infra"), stdio: ["ignore", "ignore", "pipe"] });
+}
+
+/** Número de pares que o validador 1 enxerga. */
+export const pares = async () => Number(await provedor.send("net_peerCount", []));
+
+export async function esperarPares(quantidade: number, segundos: number) {
+  const limite = Date.now() + segundos * 1000;
+  while ((await pares()) !== quantidade) {
+    assert.ok(Date.now() < limite, `o validador 1 não chegou a ${quantidade} pares em ${segundos} s`);
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
 }
 
 export async function conferirGateway() {

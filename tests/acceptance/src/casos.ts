@@ -1,11 +1,18 @@
-// Casos CT-01 a CT-12 (requisitos, seção 12). CT-13 a CT-17 entram no M3.
+// Casos CT-01 a CT-17 (requisitos, seção 12).
 import assert from "node:assert/strict";
 import { ZeroHash, id as keccakId } from "ethers";
 import {
   api,
+  chaveExiste,
   contas,
+  conteudoNoIpfs,
   errosDeConformidade,
+  esperarPares,
   esperarStatus,
+  nosComConteudo,
+  pares,
+  registroNaCadeia,
+  servico,
   transacaoDireta,
   type Usuario,
 } from "./ambiente.ts";
@@ -289,6 +296,117 @@ export const casos: Caso[] = [
       assert.equal(resultado, "aceita");
       await lerNegado("medicoA", recurso);
       return "200 com a política ativa; 403 logo após a revogação feita fora do gateway";
+    },
+  },
+  {
+    id: "CT-13",
+    requisito: "RF6",
+    cenario: "Paciente elimina um recurso; médico com política tenta ler",
+    esperado: "410; conteúdo ausente no IPFS; chave destruída",
+    async executar() {
+      await revogarTudo();
+      const recurso = await enviar("Observation");
+      await conceder("medicoA", ["Observation"]);
+      esperarStatus(await ler("medicoA", recurso), 200, "leitura antes da eliminação");
+      const { cid, compromisso } = await registroNaCadeia(recurso);
+      assert.equal(await nosComConteudo(cid), 1, "o conteúdo deveria existir antes da eliminação");
+      assert.equal(await chaveExiste(compromisso), true, "a chave deveria existir antes da eliminação");
+
+      esperarStatus(await api("medicoA", "DELETE", `/fhir/${recurso}`), 403, "eliminação pelo médico");
+      esperarStatus(await api("paciente", "DELETE", `/fhir/${recurso}`), 204, "eliminação pelo titular");
+      esperarStatus(await ler("medicoA", recurso), 410, "leitura após a eliminação");
+      assert.equal((await registroNaCadeia(recurso)).eliminado, true);
+      assert.equal(await nosComConteudo(cid), 0, "o conteúdo continua no IPFS");
+      assert.equal(await chaveExiste(compromisso), false, "a chave continua no cofre");
+      return "410; conteúdo ausente nos dois nós IPFS; chave ausente no cofre; ERASED na cadeia";
+    },
+  },
+  {
+    id: "CT-14",
+    requisito: "RF6",
+    cenario: "Paciente corrige um recurso",
+    esperado: "Nova versão legível; versão antiga irrecuperável",
+    async executar() {
+      await revogarTudo();
+      const recurso = await enviar("Observation");
+      await conceder("medicoA", ["Observation"]);
+      const antiga = await registroNaCadeia(recurso);
+
+      const valueQuantity = { ...recursos.Observation.valueQuantity, value: 81 };
+      const corrigido = { ...recursos.Observation, id: recurso.split("/")[1], valueQuantity };
+      esperarStatus(await api("paciente", "PUT", `/fhir/${recurso}`, corrigido), 200, "correção");
+
+      const resposta = await ler("medicoA", recurso);
+      esperarStatus(resposta, 200, "leitura da nova versão");
+      assert.equal(resposta.corpo.valueQuantity.value, 81);
+      assert.equal(resposta.corpo.meta.versionId, "2");
+      assert.equal((await registroNaCadeia(recurso)).versao, 2);
+      assert.equal(await nosComConteudo(antiga.cid), 0, "a versão antiga continua no IPFS");
+      assert.equal(await chaveExiste(antiga.compromisso), false, "a chave antiga continua no cofre");
+      return "Versão 2 legível; conteúdo e chave da versão 1 ausentes";
+    },
+  },
+  {
+    id: "CT-15",
+    requisito: "RNF2",
+    cenario: "Conteúdo no IPFS adulterado",
+    esperado: "409; entrega interrompida",
+    async executar() {
+      await revogarTudo();
+      const recurso = await enviar("Observation");
+      esperarStatus(await ler("paciente", recurso), 200, "leitura antes da adulteração");
+      const { cid, compromisso } = await registroNaCadeia(recurso);
+
+      // Troca um caractere do conteúdo cifrado no disco do nó, sem mudar o CID.
+      servico(
+        "sh",
+        "ipfs-node-1",
+        `f=$(grep -rl '${compromisso}' /data/ipfs/blocks) && sed -i 's/"ciphertext":"./"ciphertext":"#/' "$f"`,
+      );
+      assert.match(await conteudoNoIpfs(cid), /"ciphertext":"#/, "a adulteração não teve efeito");
+
+      const antes = (await eventos()).length;
+      const resposta = await ler("paciente", recurso);
+      esperarStatus(resposta, 409, "leitura do conteúdo adulterado");
+      assert.equal(resposta.corpo.resourceType, "OperationOutcome");
+      assert.equal((await eventos()).length, antes, "não deveria haver registro de entrega");
+      return "200 antes; 409 depois de alterar um caractere no disco do nó IPFS";
+    },
+  },
+  {
+    id: "CT-16",
+    requisito: "RNF1",
+    cenario: "Leitura direta do CID no IPFS sem chave",
+    esperado: "Conteúdo ilegível",
+    async executar() {
+      const recurso = await enviar("Observation");
+      const { cid } = await registroNaCadeia(recurso);
+      const conteudo = await conteudoNoIpfs(cid);
+      const envelope = JSON.parse(conteudo);
+      assert.deepEqual(Object.keys(envelope).sort(), ["alg", "ciphertext", "iv", "keyId", "tag"]);
+      const bytes = Buffer.from(envelope.ciphertext, "base64");
+      for (const termo of ["Observation", paciente, "8867-4", "Heart rate", "beats/minute"]) {
+        assert.ok(!conteudo.includes(termo) && !bytes.includes(termo), `"${termo}" aparece em claro`);
+      }
+      return "Só o envelope AES-256-GCM; nenhum termo clínico em claro";
+    },
+  },
+  {
+    id: "CT-17",
+    requisito: "Disponib.",
+    cenario: "1 dos validadores desligado",
+    esperado: "Fluxos CT-01 e CT-05 continuam",
+    async executar() {
+      const completos = await pares();
+      servico("stop", `besu-validator-${completos + 1}`);
+      try {
+        await esperarPares(completos - 1, 60);
+        for (const id of ["CT-01", "CT-05"]) await casos.find((caso) => caso.id === id)!.executar();
+      } finally {
+        servico("start", `besu-validator-${completos + 1}`);
+      }
+      await esperarPares(completos, 180);
+      return `CT-01 e CT-05 passam com ${completos} de ${completos + 1} validadores; o nó voltou à rede`;
     },
   },
 ];
