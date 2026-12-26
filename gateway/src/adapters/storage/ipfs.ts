@@ -16,6 +16,17 @@ export class IpfsStorage implements StoragePort {
     return new Uint8Array(await response.arrayBuffer());
   }
 
+  async remove(cid: string) {
+    try {
+      await this.call(`pin/rm?arg=${encodeURIComponent(cid)}`);
+    } catch (error) {
+      // Já removido antes: segue para a coleta, que pode ter falhado da outra vez.
+      if (!/not pinned/.test(String((error as Error).cause))) throw error;
+    }
+    const response = await this.call("repo/gc?quiet=true");
+    await response.text(); // a coleta só termina quando a resposta acaba
+  }
+
   async ping() {
     await this.call("version");
   }

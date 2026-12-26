@@ -37,10 +37,14 @@ const AUDIT_ABI = [
 ];
 const REGISTRY_ABI = [
   "function registerResource(bytes32 resourceId, bytes32 resourceType, string cid, bytes32 commitment)",
+  "function updateResource(bytes32 resourceId, string cid, bytes32 commitment)",
+  "function eraseResource(bytes32 resourceId)",
   "function getResource(bytes32 resourceId) view returns (tuple(bytes32 resourceId, address patient, bytes32 resourceType, string cid, bytes32 commitment, uint32 version, uint8 status))",
   "function getResources(address patient) view returns (bytes32[])",
   "error ResourceAlreadyExists(bytes32 resourceId)",
   "error ResourceNotFound(bytes32 resourceId)",
+  "error ResourceIsErased(bytes32 resourceId)",
+  "error NotResourceOwner(bytes32 resourceId, address caller)",
 ];
 
 // Erros dos contratos que têm significado para o cliente da API.
@@ -50,6 +54,8 @@ const REVERTS: Record<string, [status: number, code: string, message: string]> =
   NotPolicyOwner: [403, "forbidden", "apenas o titular revoga a política"],
   PolicyAlreadyRevoked: [409, "conflict", "a política já foi revogada"],
   ResourceAlreadyExists: [409, "duplicate", "o recurso já existe"],
+  ResourceIsErased: [410, "deleted", "o recurso foi eliminado a pedido do titular"],
+  NotResourceOwner: [403, "forbidden", "apenas o titular corrige ou elimina o recurso"],
 };
 
 const ACTIONS: Action[] = ["READ", "GRANT", "REVOKE", "WRITE", "ERASE"];
@@ -146,6 +152,22 @@ export class BesuLedger implements LedgerPort {
         record.cid,
         record.commitment,
       ]),
+    );
+  }
+
+  async updateResource(patient: string, record: Parameters<LedgerPort["updateResource"]>[1]) {
+    return summary(
+      await this.send(this.user(patient), this.registry, "updateResource", [
+        keccakId(record.resource),
+        record.cid,
+        record.commitment,
+      ]),
+    );
+  }
+
+  async eraseResource(patient: string, resource: string) {
+    return summary(
+      await this.send(this.user(patient), this.registry, "eraseResource", [keccakId(resource)]),
     );
   }
 

@@ -3,7 +3,7 @@ import path from "node:path";
 import { OidcAuth } from "./adapters/auth/oidc.ts";
 import { HapiValidator } from "./adapters/fhir/hapi.ts";
 import { FileAccounts, type AccountsFile } from "./adapters/keys/accounts.ts";
-import { FileKeyStore } from "./adapters/keys/file.ts";
+import { OpenBaoKeys } from "./adapters/keys/openbao.ts";
 import { BesuLedger } from "./adapters/ledger/besu.ts";
 import { IpfsStorage } from "./adapters/storage/ipfs.ts";
 import { buildApp } from "./http/app.ts";
@@ -28,6 +28,9 @@ const contratos = load<{
   ResourceRegistry: string;
 }>("contratos.json", "npm run contratos:implantar");
 
+const cofre = load<{ token: string }>("cofre-gateway.json", "npm run rede:subir");
+const pem = (name: string) => readFileSync(path.join(generated, "tls", name), "utf8");
+
 const ledger = new BesuLedger({
   url: env.BESU_RPC_URL ?? "http://127.0.0.1:8545",
   chainId: contratos.chainId,
@@ -40,12 +43,12 @@ const app = buildApp(
   {
     ledger,
     storage: new IpfsStorage(env.IPFS_API_URL ?? "http://127.0.0.1:5001"),
-    fhir: new HapiValidator(env.FHIR_VALIDATOR_URL ?? "http://127.0.0.1:8081/fhir"),
-    auth: new OidcAuth(env.OIDC_ISSUER ?? "http://127.0.0.1:8080/realms/rehab", "rehab-gateway"),
-    keys: new FileKeyStore(path.join(generated, "chaves")),
+    fhir: new HapiValidator(env.FHIR_VALIDATOR_URL ?? "https://127.0.0.1:8081/fhir"),
+    auth: new OidcAuth(env.OIDC_ISSUER ?? "https://127.0.0.1:8443/realms/rehab", "rehab-gateway"),
+    keys: new OpenBaoKeys(env.OPENBAO_URL ?? "https://127.0.0.1:8200", cofre.token),
     accounts: new FileAccounts(contas),
   },
-  { logger: true },
+  { logger: true, tls: { cert: pem("servidor.crt"), key: pem("servidor.key") } },
 );
 app.addHook("onClose", async () => ledger.close());
 
