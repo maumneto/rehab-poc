@@ -1,6 +1,6 @@
 # ADR 011: cifragem antecipada para o M2, com chaves em arquivo
 
-- **Status:** aceita em 26/12/2026; a guarda em arquivo é provisória, até o M3
+- **Status:** aceita em 26/12/2026; a guarda em arquivo foi substituída no M3 pelo [ADR 014](014-openbao-persistente.md)
 - **Relaciona-se a:** DA4, RNF1, RNF2
 - **Altera:** ordem dos marcos (seção 18), que deixava a cifragem para o M3
 
