@@ -81,6 +81,7 @@ As pastas `gateway/`, `fhir/`, `synthetic-data/`, `experiments/` e `tests/accept
 
 - `main` guarda só versões estáveis, marcadas com *tag*. Os experimentos rodam sempre a partir de uma *tag*.
 - `dev` é a branch de integração. Trabalhos maiores saem dela em branches `feat/...` e voltam por *pull request*.
+- `docs` é a branch de trabalho da documentação. Sai de `dev` e volta para ela, para que cada versão do código leve a documentação correspondente.
 - As mensagens de commit seguem o padrão [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
 - Toda mudança em relação aos requisitos é decidida antes de ser implementada e registrada como ADR.
 

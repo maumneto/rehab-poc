@@ -12,6 +12,8 @@ Uma decisão por arquivo. O documento de requisitos fica como foi escrito; quand
 | [006](006-confianca-no-gateway.md) | P-06 | Gateway confiável | Cap. 5: declarar como premissa |
 | [007](007-cofre-openbao.md) | nova | OpenBao no lugar do HashiCorp Vault | Cap. 5: nomear o OpenBao |
 | [008](008-interfaces-dos-contratos.md) | nova | `getPolicy` e gateways fixados no construtor | — |
+| [009](009-auditoria-antes-da-entrega.md) | P-12 | Auditoria confirmada antes da entrega do recurso | Cap. 4: passos 9 e 10 invertidos |
+| [010](010-intervalo-entre-blocos.md) | P-11 | Um bloco por segundo | Cap. 5: declarar e justificar |
 
 A P-09 (latências da QP04) já estava decidida no próprio documento de requisitos.
 
@@ -22,5 +24,3 @@ A P-09 (latências da QP04) já estava decidida no próprio documento de requisi
 | P-07 | Linha de base da QP03 | M5 |
 | P-08 | Critério de "aceitável para uso clínico" (RNF4) | antes de rodar a QP04 |
 | P-10 | Ferramenta de carga na blockchain: o Caliper removeu o suporte ao Besu na versão 0.7.0. Opções: fixar a 0.6.0 (conector sem suporte) ou usar k6 com script próprio | M6 |
-| P-11 | Intervalo entre blocos do QBFT. É 1 s por padrão nesta PoC e limita por baixo a latência de concessão e de revogação | antes de rodar a QP04 |
-| P-12 | Ordem entre entrega e auditoria: nos passos 9 e 10 da tese o recurso é entregue antes do registro; se o registro falhar, há um acesso sem evento, o que contraria o RF3 | M2 |
