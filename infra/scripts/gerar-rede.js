@@ -1,0 +1,178 @@
+// Gera, em infra/generated, tudo o que a rede QBFT precisa para subir: gênese, chaves dos
+// validadores, contas de desenvolvimento, chave do swarm IPFS e o arquivo Compose dos validadores.
+//
+// Uso: node infra/scripts/gerar-rede.js [--validadores 4] [--periodo 1]
+"use strict";
+
+const { randomBytes } = require("node:crypto");
+const { existsSync, mkdirSync, writeFileSync } = require("node:fs");
+const path = require("node:path");
+const { parseArgs } = require("node:util");
+const { Wallet, concat, encodeRlp, zeroPadValue } = require("ethers");
+
+const INFRA = path.join(__dirname, "..");
+const BESU_IMAGE = "hyperledger/besu:26.12.1";
+const CHAIN_ID = 2027;
+const CONTAS = ["implantador", "gateway", "paciente", "medicoA", "medicoB"];
+
+const ipDoValidador = (indice) => `172.28.0.${10 + indice}`;
+
+/** extraData do QBFT: RLP([vanity, validadores, votos, rodada, selos]). */
+function extraData(enderecos) {
+  const vanity = zeroPadValue("0x", 32);
+  return encodeRlp([vanity, enderecos, [], "0x", []]);
+}
+
+function genese(enderecos, periodo) {
+  return {
+    config: {
+      chainId: CHAIN_ID,
+      berlinBlock: 0,
+      londonBlock: 0,
+      shanghaiTime: 0,
+      cancunTime: 0,
+      zeroBaseFee: true,
+      qbft: {
+        epochlength: 30000,
+        blockperiodseconds: periodo,
+        requesttimeoutseconds: periodo * 2,
+      },
+    },
+    nonce: "0x0",
+    timestamp: "0x0",
+    gasLimit: "0x1fffffffffffff",
+    difficulty: "0x1",
+    // Valor fixo que identifica blocos de protocolos BFT no Besu.
+    mixHash: "0x63746963616c2062797a616e74696e65206661756c7420746f6c6572616e6365",
+    coinbase: "0x0000000000000000000000000000000000000000",
+    extraData: extraData(enderecos),
+    alloc: {},
+  };
+}
+
+function enode(carteira, indice) {
+  const chavePublica = carteira.signingKey.publicKey.slice(4); // sem "0x04"
+  return `enode://${chavePublica}@${ipDoValidador(indice)}:30303`;
+}
+
+function compose(total) {
+  const services = {};
+  const volumes = {};
+  for (let i = 1; i <= total; i++) {
+    const nome = `besu-validator-${i}`;
+    volumes[nome] = {};
+    services[nome] = {
+      image: BESU_IMAGE,
+      environment: { BESU_OPTS: "-Xmx${BESU_HEAP:-512m}" },
+      command: [
+        "--data-path=/opt/besu/data",
+        "--genesis-file=/config/genesis.json",
+        "--node-private-key-file=/config/validador/key",
+        "--static-nodes-file=/config/static-nodes.json",
+        "--discovery-enabled=false",
+        "--nat-method=NONE",
+        `--p2p-host=${ipDoValidador(i)}`,
+        "--sync-mode=FULL",
+        "--min-gas-price=0",
+        "--rpc-http-enabled",
+        "--rpc-http-host=0.0.0.0",
+        "--rpc-http-api=ETH,NET,WEB3,QBFT,TXPOOL",
+        "--host-allowlist=*",
+      ],
+      volumes: [
+        `${nome}:/opt/besu/data`,
+        "./generated/genesis.json:/config/genesis.json:ro",
+        "./generated/static-nodes.json:/config/static-nodes.json:ro",
+        `./generated/validador-${i}:/config/validador:ro`,
+      ],
+      ports: [`127.0.0.1:${8544 + i}:8545`],
+      networks: { "besu-p2p": { ipv4_address: ipDoValidador(i) }, app: {} },
+      healthcheck: {
+        test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8545"],
+        interval: "5s",
+        timeout: "3s",
+        retries: 24,
+      },
+      restart: "unless-stopped",
+    };
+  }
+  return { services, volumes };
+}
+
+function gerarRede({ validadores, periodo }) {
+  if (!Number.isInteger(validadores) || validadores < 4 || validadores > 100) {
+    throw new Error("--validadores deve ser um inteiro entre 4 e 100 (DA2: mínimo de 4)");
+  }
+  if (!Number.isInteger(periodo) || periodo < 1) {
+    throw new Error("--periodo deve ser um inteiro de segundos, a partir de 1");
+  }
+  const carteiras = Array.from({ length: validadores }, () => Wallet.createRandom());
+  // O QBFT exige os endereços em ordem crescente na gênese.
+  const enderecos = carteiras.map((c) => c.address.toLowerCase()).sort();
+  return {
+    chaves: carteiras.map((c) => c.privateKey),
+    genesis: genese(enderecos, periodo),
+    staticNodes: carteiras.map((c, i) => enode(c, i + 1)),
+    contas: Object.fromEntries(
+      CONTAS.map((nome) => {
+        const { address, privateKey } = Wallet.createRandom();
+        return [nome, { address, privateKey }];
+      }),
+    ),
+    swarmKey: `/key/swarm/psk/1.0.0/\n/base16/\n${randomBytes(32).toString("hex")}\n`,
+    compose: compose(validadores),
+    rede: { chainId: CHAIN_ID, validadores, periodoSegundos: periodo, imagem: BESU_IMAGE },
+  };
+}
+
+function gravar(rede, destino) {
+  const json = (valor) => `${JSON.stringify(valor, null, 2)}\n`;
+  const gravarEm = (nome, conteudo) => writeFileSync(path.join(destino, nome), conteudo);
+
+  mkdirSync(destino, { recursive: true });
+  rede.chaves.forEach((chave, i) => {
+    mkdirSync(path.join(destino, `validador-${i + 1}`), { recursive: true });
+    gravarEm(`validador-${i + 1}/key`, chave);
+  });
+  gravarEm("genesis.json", json(rede.genesis));
+  gravarEm("static-nodes.json", json(rede.staticNodes));
+  gravarEm("contas.json", json(rede.contas));
+  gravarEm("swarm.key", rede.swarmKey);
+  gravarEm("compose.validadores.json", json(rede.compose));
+  gravarEm("rede.json", json(rede.rede));
+}
+
+function main() {
+  const { values } = parseArgs({
+    options: {
+      validadores: { type: "string", default: "4" },
+      periodo: { type: "string", default: "1" },
+    },
+  });
+  const destino = path.join(INFRA, "generated");
+  if (existsSync(path.join(destino, "genesis.json"))) {
+    throw new Error("já existe uma rede em infra/generated; apague-a com: npm run rede:parar -- --limpar");
+  }
+  const rede = gerarRede({
+    validadores: Number(values.validadores),
+    periodo: Number(values.periodo),
+  });
+  gravar(rede, destino);
+  // Faz "docker compose", dentro de infra/, carregar também o arquivo dos validadores.
+  writeFileSync(
+    path.join(INFRA, ".env"),
+    "COMPOSE_PATH_SEPARATOR=:\nCOMPOSE_FILE=docker-compose.yml:generated/compose.validadores.json\n",
+  );
+  console.log(`Rede gerada: ${values.validadores} validadores, um bloco a cada ${values.periodo} s.`);
+}
+
+module.exports = { gerarRede, gravar };
+
+if (require.main === module) {
+  try {
+    main();
+  } catch (erro) {
+    console.error(`Erro: ${erro.message}`);
+    process.exit(1);
+  }
+}

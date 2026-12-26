@@ -1,0 +1,52 @@
+# Serviços da PoC que não dependem do número de validadores. Os validadores Besu ficam em
+# generated/compose.validadores.json, criado por scripts/gerar-rede.js.
+name: rehab
+
+x-ipfs: &ipfs
+  image: ipfs/kubo:v0.43.2
+  environment:
+    # Com esta variável o nó se recusa a iniciar fora de uma rede privada.
+    LIBP2P_FORCE_PNET: "1"
+    IPFS_SWARM_KEY_FILE: /config/swarm.key
+  networks: [app]
+  restart: unless-stopped
+
+services:
+  ipfs-node-1:
+    <<: *ipfs
+    ports: ["127.0.0.1:5001:5001"]
+    volumes:
+      - ipfs-node-1:/data/ipfs
+      - ./generated/swarm.key:/config/swarm.key:ro
+      - ./ipfs/rede-privada.sh:/container-init.d/rede-privada.sh:ro
+
+  ipfs-node-2:
+    <<: *ipfs
+    ports: ["127.0.0.1:5002:5001"]
+    volumes:
+      - ipfs-node-2:/data/ipfs
+      - ./generated/swarm.key:/config/swarm.key:ro
+      - ./ipfs/rede-privada.sh:/container-init.d/rede-privada.sh:ro
+
+  # Usado só para validar recursos (ADR 002): banco em memória e sem volume.
+  hapi-fhir:
+    image: hapiproject/hapi:v9.0.0-1
+    environment:
+      hapi.fhir.fhir_version: R4
+      spring.datasource.url: jdbc:h2:mem:validacao
+    ports: ["127.0.0.1:8081:8080"]
+    networks: [app]
+    restart: unless-stopped
+
+networks:
+  app: {}
+  # Só tráfego entre validadores, para que a latência da QP04 afete apenas o consenso.
+  besu-p2p:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
+volumes:
+  ipfs-node-1: {}
+  ipfs-node-2: {}
