@@ -176,6 +176,9 @@ infra/generated/
 *.key
 *.p12
 
+# Relatórios dos testes de aceitação (gerados a cada execução)
+tests/acceptance/relatorios/
+
 # Dados sintéticos: versiona-se apenas o script de geração (requisitos, seção 11)
 synthetic-data/output/
 
