@@ -43,7 +43,7 @@ services:
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
-      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?gere a rede com npm run rede:subir}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-}
     ports: ["127.0.0.1:8080:8080"]
     volumes:
       - ./generated/keycloak-realm.json:/opt/keycloak/data/import/rehab-realm.json:ro
