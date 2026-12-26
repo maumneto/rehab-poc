@@ -9,12 +9,12 @@ A PoC faz parte da tese de doutorado de Maurício Moreira Neto (MDCC-UFC). **Usa
 - [x] **M0. Fundação:** rede Besu/QBFT, IPFS privado, Keycloak e validador HAPI FHIR em Docker Compose
 - [x] **M1. Contratos:** consentimento, auditoria e registro de recursos
 - [x] **M2. Gateway:** API REST, autenticação, cifragem e fluxos de envio, concessão, acesso, auditoria e revogação
-- [ ] **M3. Segurança e RF6:** OpenBao, TLS, correção e eliminação
+- [x] **M3. Segurança e RF6:** OpenBao, TLS, correção e eliminação
 - [ ] **M4. Dados e implantação:** Synthea, *bootstrap* completo e diagrama de implantação
 - [ ] **M5. Interoperabilidade (QP03)**
 - [ ] **M6. Desempenho (QP04)**
 
-Os casos de aceitação CT-01 a CT-12 já são executados de ponta a ponta. CT-13 a CT-17 entram no M3.
+Os 17 casos de aceitação (CT-01 a CT-17) são executados de ponta a ponta.
 
 ## Como executar
 
@@ -25,18 +25,20 @@ bash scripts/check-env.sh        # confere as ferramentas
 npm ci                           # instala as dependências
 npm run rede:subir               # gera a rede, sobe os contêineres e espera ficarem prontos
 npm run contratos:implantar      # implanta os contratos
-npm run gateway                  # inicia a API em http://127.0.0.1:3000; deixe este terminal aberto
+npm run gateway                  # inicia a API em https://127.0.0.1:3000; deixe este terminal aberto
 ```
 
 Em outro terminal:
 
 ```bash
-npm run aceitacao                # executa CT-01 a CT-12 e grava o relatório
+npm run aceitacao                # executa CT-01 a CT-17 e grava o relatório
 npm run rede:parar               # para o ambiente e mantém os dados
 npm run rede:parar -- --limpar   # para e apaga a rede, as chaves e os dados
 ```
 
 O relatório de cada execução fica em `tests/acceptance/relatorios/`, em Markdown e JSON, com o resultado de cada caso e os dados da máquina. A pasta está fora do Git.
+
+O CT-15 altera um arquivo dentro do contêiner `ipfs-node-1`, e o CT-17 desliga e religa um validador. Por isso, não rode a aceitação durante uma medição.
 
 Depois de implantar os contratos de novo, reinicie o gateway. Para testar só os contratos, sem o gateway, use `npm run contratos:fumaca`.
 
@@ -52,9 +54,12 @@ Depois de gerada a rede, `docker compose` também funciona dentro de `infra/`.
 |---|---|
 | Besu, validadores 1 a N (JSON-RPC) | `http://127.0.0.1:8545` em diante |
 | IPFS, nós 1 e 2 (API) | `http://127.0.0.1:5001` e `5002` |
-| HAPI FHIR (só validação) | `http://127.0.0.1:8081/fhir` |
-| Keycloak | `http://127.0.0.1:8080` |
-| Gateway | `http://127.0.0.1:3000` |
+| HAPI FHIR (só validação) | `https://127.0.0.1:8081/fhir` |
+| Keycloak | `https://127.0.0.1:8443` |
+| OpenBao | `https://127.0.0.1:8200` |
+| Gateway | `https://127.0.0.1:3000` |
+
+Os endereços `https` usam uma autoridade certificadora local. No `curl`, acrescente `--cacert infra/generated/tls/ca.crt`.
 
 As chaves e senhas em `infra/generated/` são de desenvolvimento, ficam em claro e estão fora do Git.
 
@@ -69,6 +74,8 @@ Todas as rotas exigem token do Keycloak, menos `/health` e `/metrics`. Erros em 
 | `DELETE /consents/{policyId}` | Revoga |
 | `POST /fhir/{tipo}` | Envia um recurso |
 | `GET /fhir/{tipo}/{id}` | Lê um recurso |
+| `PUT /fhir/{tipo}/{id}` | Corrige um recurso e elimina a versão anterior |
+| `DELETE /fhir/{tipo}/{id}` | Elimina um recurso |
 | `GET /fhir/{tipo}?patient={id}` | Busca, com `_count` e `_offset` |
 | `GET /audit` | Lista os eventos do paciente, com `limit` e `offset` |
 | `GET /health` e `GET /metrics` | Saúde dos serviços e métricas do Prometheus |
