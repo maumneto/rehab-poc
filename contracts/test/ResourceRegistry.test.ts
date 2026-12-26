@@ -94,6 +94,19 @@ describe("ResourceRegistry", () => {
     );
   });
 
+  it("lista os recursos do paciente, inclusive os eliminados (ADR 012)", async () => {
+    const { registry, patient, intruder } = await loadFixture(deployRegistered);
+    const second = ethers.id("observation-2");
+    const fromOther = ethers.id("observation-3");
+    await registry.registerResource(second, OBSERVATION, CID_2, COMMITMENT_2);
+    await registry.connect(intruder).registerResource(fromOther, OBSERVATION, CID_2, COMMITMENT_2);
+    await registry.updateResource(ID, CID_2, COMMITMENT_2);
+    await registry.eraseResource(second);
+
+    expect([...(await registry.getResources(patient))]).to.deep.equal([ID, second]);
+    expect([...(await registry.getResources(intruder))]).to.deep.equal([fromOther]);
+  });
+
   it("reverte para recurso inexistente", async () => {
     const { registry } = await loadFixture(deploy);
     await expect(registry.getResource(ID)).to.be.revertedWithCustomError(

@@ -43,6 +43,7 @@ interface IConsentContract {
     function revokeConsent(bytes32 policyId) external;
 
     /// @notice Decide se `grantee` pode acessar recursos do tipo `resourceType` de `patient` neste instante.
+    /// O titular sempre acessa os próprios dados (ADR 012).
     function checkAccess(address patient, address grantee, bytes32 resourceType) external view returns (bool);
 
     /// @notice Identificadores de todas as políticas do paciente, inclusive as revogadas.

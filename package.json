@@ -4,8 +4,15 @@
   "private": true,
   "description": "Prova de conceito da arquitetura de referência REHAB",
   "license": "MIT",
-  "engines": { "node": ">=22" },
-  "workspaces": ["contracts", "infra"],
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "contracts",
+    "infra",
+    "gateway",
+    "tests/acceptance"
+  ],
   "scripts": {
     "test": "npm test --workspaces --if-present",
     "coverage": "npm run coverage -w contracts",
@@ -13,6 +20,8 @@
     "rede:subir": "bash infra/scripts/subir.sh",
     "rede:parar": "bash infra/scripts/parar.sh",
     "contratos:implantar": "npm run deploy:besu -w contracts",
-    "contratos:fumaca": "npm run smoke:besu -w contracts"
+    "contratos:fumaca": "npm run smoke:besu -w contracts",
+    "gateway": "npm start -w gateway",
+    "aceitacao": "npm start -w tests/acceptance"
   }
 }

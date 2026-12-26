@@ -1,10 +1,11 @@
 // Gera, em infra/generated, tudo o que a rede QBFT precisa para subir: gênese, chaves dos
-// validadores, contas de desenvolvimento, chave do swarm IPFS e o arquivo Compose dos validadores.
+// validadores, contas de desenvolvimento, realm do Keycloak, chave do swarm IPFS e o arquivo Compose
+// dos validadores.
 //
 // Uso: node infra/scripts/gerar-rede.js [--validadores 4] [--periodo 1]
 "use strict";
 
-const { randomBytes } = require("node:crypto");
+const { randomBytes, randomUUID } = require("node:crypto");
 const { existsSync, mkdirSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
 const { parseArgs } = require("node:util");
@@ -13,7 +14,15 @@ const { Wallet, concat, encodeRlp, zeroPadValue } = require("ethers");
 const INFRA = path.join(__dirname, "..");
 const BESU_IMAGE = "hyperledger/besu:26.12.1";
 const CHAIN_ID = 2027;
-const CONTAS = ["implantador", "gateway", "paciente", "medicoA", "medicoB"];
+const CONTAS_DE_SERVICO = ["implantador", "gateway"];
+// Usuários fictícios. O gateway guarda a conta blockchain de cada um (ADR 003).
+const USUARIOS = {
+  paciente: { papel: "paciente", referencia: "Patient/paciente", nome: ["Paciente", "Sintético"] },
+  medicoA: { papel: "medico", referencia: "Practitioner/medico-a", nome: ["Médico", "A"] },
+  medicoB: { papel: "medico", referencia: "Practitioner/medico-b", nome: ["Médico", "B"] },
+  cuidador: { papel: "cuidador", referencia: "RelatedPerson/cuidador", nome: ["Cuidador", "Sintético"] },
+  sistemaExterno: { papel: "sistema", referencia: "Device/sistema-externo", nome: ["Sistema", "Externo"] },
+};
 
 const ipDoValidador = (indice) => `172.28.0.${10 + indice}`;
 
@@ -99,6 +108,62 @@ function compose(total) {
   return { services, volumes };
 }
 
+const novaSenha = () => randomBytes(18).toString("base64url");
+
+function novaConta() {
+  const { address, privateKey } = Wallet.createRandom();
+  return { address, privateKey };
+}
+
+function gerarContas() {
+  const servicos = CONTAS_DE_SERVICO.map((nome) => [nome, novaConta()]);
+  const usuarios = Object.entries(USUARIOS).map(([nome, { papel, referencia }]) => [
+    nome,
+    { ...novaConta(), sub: randomUUID(), papel, referencia, senha: novaSenha() },
+  ]);
+  return Object.fromEntries([...servicos, ...usuarios]);
+}
+
+/** Realm importado pelo Keycloak ao iniciar. O "sub" de cada usuário é o id definido aqui. */
+function realm(contas) {
+  return {
+    realm: "rehab",
+    enabled: true,
+    // Só para desenvolvimento local; TLS entra no M3.
+    sslRequired: "none",
+    roles: { realm: [...new Set(Object.values(USUARIOS).map((u) => u.papel))].map((name) => ({ name })) },
+    clients: [
+      {
+        clientId: "rehab-cli",
+        enabled: true,
+        publicClient: true,
+        standardFlowEnabled: false,
+        // Login por usuário e senha, para uso nos testes automatizados.
+        directAccessGrantsEnabled: true,
+        protocolMappers: [
+          {
+            name: "audiencia-gateway",
+            protocol: "openid-connect",
+            protocolMapper: "oidc-audience-mapper",
+            config: { "included.custom.audience": "rehab-gateway", "access.token.claim": "true" },
+          },
+        ],
+      },
+    ],
+    users: Object.entries(USUARIOS).map(([username, { papel, nome }]) => ({
+      id: contas[username].sub,
+      username,
+      firstName: nome[0],
+      lastName: nome[1],
+      email: `${username.toLowerCase()}@example.org`,
+      emailVerified: true,
+      enabled: true,
+      credentials: [{ type: "password", value: contas[username].senha, temporary: false }],
+      realmRoles: [papel],
+    })),
+  };
+}
+
 function gerarRede({ validadores, periodo }) {
   if (!Number.isInteger(validadores) || validadores < 4 || validadores > 100) {
     throw new Error("--validadores deve ser um inteiro entre 4 e 100 (DA2: mínimo de 4)");
@@ -109,16 +174,13 @@ function gerarRede({ validadores, periodo }) {
   const carteiras = Array.from({ length: validadores }, () => Wallet.createRandom());
   // O QBFT exige os endereços em ordem crescente na gênese.
   const enderecos = carteiras.map((c) => c.address.toLowerCase()).sort();
+  const contas = gerarContas();
   return {
     chaves: carteiras.map((c) => c.privateKey),
     genesis: genese(enderecos, periodo),
     staticNodes: carteiras.map((c, i) => enode(c, i + 1)),
-    contas: Object.fromEntries(
-      CONTAS.map((nome) => {
-        const { address, privateKey } = Wallet.createRandom();
-        return [nome, { address, privateKey }];
-      }),
-    ),
+    contas,
+    realm: realm(contas),
     swarmKey: `/key/swarm/psk/1.0.0/\n/base16/\n${randomBytes(32).toString("hex")}\n`,
     compose: compose(validadores),
     rede: { chainId: CHAIN_ID, validadores, periodoSegundos: periodo, imagem: BESU_IMAGE },
@@ -137,6 +199,7 @@ function gravar(rede, destino) {
   gravarEm("genesis.json", json(rede.genesis));
   gravarEm("static-nodes.json", json(rede.staticNodes));
   gravarEm("contas.json", json(rede.contas));
+  gravarEm("keycloak-realm.json", json(rede.realm));
   gravarEm("swarm.key", rede.swarmKey);
   gravarEm("compose.validadores.json", json(rede.compose));
   gravarEm("rede.json", json(rede.rede));
@@ -161,7 +224,12 @@ function main() {
   // Faz "docker compose", dentro de infra/, carregar também o arquivo dos validadores.
   writeFileSync(
     path.join(INFRA, ".env"),
-    "COMPOSE_PATH_SEPARATOR=:\nCOMPOSE_FILE=docker-compose.yml:generated/compose.validadores.json\n",
+    [
+      "COMPOSE_PATH_SEPARATOR=:",
+      "COMPOSE_FILE=docker-compose.yml:generated/compose.validadores.json",
+      `KEYCLOAK_ADMIN_PASSWORD=${novaSenha()}`,
+      "",
+    ].join("\n"),
   );
   console.log(`Rede gerada: ${values.validadores} validadores, um bloco a cada ${values.periodo} s.`);
 }

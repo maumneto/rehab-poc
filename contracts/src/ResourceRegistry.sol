@@ -6,6 +6,7 @@ import {IResourceRegistry} from "./interfaces/IResourceRegistry.sol";
 /// @title Implementação do registro de recursos
 contract ResourceRegistry is IResourceRegistry {
     mapping(bytes32 resourceId => ResourceRecord) private _resources;
+    mapping(address patient => bytes32[]) private _resourcesByPatient;
 
     /// @inheritdoc IResourceRegistry
     function registerResource(
@@ -26,6 +27,7 @@ contract ResourceRegistry is IResourceRegistry {
             version: 1,
             status: ResourceStatus.ACTIVE
         });
+        _resourcesByPatient[msg.sender].push(resourceId);
     }
 
     /// @inheritdoc IResourceRegistry
@@ -46,6 +48,11 @@ contract ResourceRegistry is IResourceRegistry {
     /// @inheritdoc IResourceRegistry
     function getResource(bytes32 resourceId) external view returns (ResourceRecord memory) {
         return _existing(resourceId);
+    }
+
+    /// @inheritdoc IResourceRegistry
+    function getResources(address patient) external view returns (bytes32[] memory) {
+        return _resourcesByPatient[patient];
     }
 
     function _existing(bytes32 resourceId) private view returns (ResourceRecord storage record) {

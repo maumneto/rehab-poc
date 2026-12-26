@@ -6,15 +6,15 @@ A PoC faz parte da tese de doutorado de Maurício Moreira Neto (MDCC-UFC). **Usa
 
 ## Estado atual
 
-- [x] **M0. Fundação:** rede Besu/QBFT, IPFS privado e validador HAPI FHIR em Docker Compose
+- [x] **M0. Fundação:** rede Besu/QBFT, IPFS privado, Keycloak e validador HAPI FHIR em Docker Compose
 - [x] **M1. Contratos:** consentimento, auditoria e registro de recursos
-- [ ] **M2. Gateway:** API REST, autenticação e fluxos de concessão, acesso, auditoria e revogação
-- [ ] **M3. Segurança e RF6:** cifragem, compromissos, OpenBao, correção e eliminação
+- [x] **M2. Gateway:** API REST, autenticação, cifragem e fluxos de envio, concessão, acesso, auditoria e revogação
+- [ ] **M3. Segurança e RF6:** OpenBao, TLS, correção e eliminação
 - [ ] **M4. Dados e implantação:** Synthea, *bootstrap* completo e diagrama de implantação
 - [ ] **M5. Interoperabilidade (QP03)**
 - [ ] **M6. Desempenho (QP04)**
 
-Os casos de aceitação CT-01 a CT-17 são de ponta a ponta e dependem do gateway. Por enquanto, os testes dos contratos verificam a parte que cabe a eles em CT-01 a CT-08.
+Os casos de aceitação CT-01 a CT-12 já são executados de ponta a ponta. CT-13 a CT-17 entram no M3.
 
 ## Como executar
 
@@ -25,10 +25,20 @@ bash scripts/check-env.sh        # confere as ferramentas
 npm ci                           # instala as dependências
 npm run rede:subir               # gera a rede, sobe os contêineres e espera ficarem prontos
 npm run contratos:implantar      # implanta os contratos
-npm run contratos:fumaca         # percorre os fluxos nos contratos implantados
+npm run gateway                  # inicia a API em http://127.0.0.1:3000; deixe este terminal aberto
+```
+
+Em outro terminal:
+
+```bash
+npm run aceitacao                # executa CT-01 a CT-12 e grava o relatório
 npm run rede:parar               # para o ambiente e mantém os dados
 npm run rede:parar -- --limpar   # para e apaga a rede, as chaves e os dados
 ```
+
+O relatório de cada execução fica em `tests/acceptance/relatorios/`, em Markdown e JSON, com o resultado de cada caso e os dados da máquina. A pasta está fora do Git.
+
+Depois de implantar os contratos de novo, reinicie o gateway. Para testar só os contratos, sem o gateway, use `npm run contratos:fumaca`.
 
 Para outra quantidade de validadores, gere a rede antes de subir:
 
@@ -43,13 +53,32 @@ Depois de gerada a rede, `docker compose` também funciona dentro de `infra/`.
 | Besu, validadores 1 a N (JSON-RPC) | `http://127.0.0.1:8545` em diante |
 | IPFS, nós 1 e 2 (API) | `http://127.0.0.1:5001` e `5002` |
 | HAPI FHIR (só validação) | `http://127.0.0.1:8081/fhir` |
+| Keycloak | `http://127.0.0.1:8080` |
+| Gateway | `http://127.0.0.1:3000` |
 
-As chaves em `infra/generated/` são de desenvolvimento, ficam em claro e estão fora do Git.
+As chaves e senhas em `infra/generated/` são de desenvolvimento, ficam em claro e estão fora do Git.
+
+## API do gateway
+
+Todas as rotas exigem token do Keycloak, menos `/health` e `/metrics`. Erros em `/fhir` voltam como `OperationOutcome`.
+
+| Método e rota | O que faz |
+|---|---|
+| `POST /consents` | Concede acesso |
+| `GET /consents` | Lista as políticas do paciente |
+| `DELETE /consents/{policyId}` | Revoga |
+| `POST /fhir/{tipo}` | Envia um recurso |
+| `GET /fhir/{tipo}/{id}` | Lê um recurso |
+| `GET /fhir/{tipo}?patient={id}` | Busca, com `_count` e `_offset` |
+| `GET /audit` | Lista os eventos do paciente, com `limit` e `offset` |
+| `GET /health` e `GET /metrics` | Saúde dos serviços e métricas do Prometheus |
+
+Tipos aceitos: `Patient`, `Observation`, `Condition` e `Encounter`. Os usuários de teste e suas senhas estão em `infra/generated/contas.json`.
 
 ## Testes
 
 ```bash
-npm test             # contratos e gerador da rede; não precisa de Docker
+npm test             # contratos, gateway e gerador da rede; não precisa de Docker
 npm run coverage     # falha se menos de 90% das funções forem cobertas
 ```
 
@@ -65,12 +94,14 @@ O Slither aponta o uso de `block.timestamp` (severidade baixa). É esperado: a v
 
 ```text
 contracts/   contratos em Solidity, testes e scripts de implantação
+gateway/     API REST: núcleo, portas e adaptadores
 infra/       Docker Compose, geração da rede e configuração do IPFS
 scripts/     verificação do ambiente
+tests/       casos de teste de aceitação
 docs/        requisitos e decisões
 ```
 
-As pastas `gateway/`, `fhir/`, `synthetic-data/`, `experiments/` e `tests/acceptance/` serão criadas nos marcos correspondentes.
+As pastas `fhir/`, `synthetic-data/` e `experiments/` serão criadas nos marcos correspondentes.
 
 ## Documentação
 

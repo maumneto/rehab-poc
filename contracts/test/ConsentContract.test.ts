@@ -59,6 +59,11 @@ describe("ConsentContract", () => {
       expect(await check(doctorA.address, OBSERVATION, otherPatient.address)).to.equal(false);
     });
 
+    it("o titular sempre acessa os próprios dados, sem política (ADR 012)", async () => {
+      const { patient, check } = await loadFixture(deploy);
+      expect(await check(patient.address)).to.equal(true);
+    });
+
     it("aceita vários tipos na mesma política", async () => {
       const { doctorA, grant, check } = await loadFixture(deploy);
       await grant({ types: [OBSERVATION, CONDITION] });

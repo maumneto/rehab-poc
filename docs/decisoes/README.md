@@ -14,6 +14,9 @@ Uma decisão por arquivo. O documento de requisitos fica como foi escrito; quand
 | [008](008-interfaces-dos-contratos.md) | nova | `getPolicy` e gateways fixados no construtor | — |
 | [009](009-auditoria-antes-da-entrega.md) | P-12 | Auditoria confirmada antes da entrega do recurso | Cap. 4: passos 9 e 10 invertidos |
 | [010](010-intervalo-entre-blocos.md) | P-11 | Um bloco por segundo | Cap. 5: declarar e justificar |
+| [011](011-cifragem-antecipada.md) | nova | Cifragem já no M2, com chaves em arquivo até o M3 | — |
+| [012](012-listagem-e-leitura-do-titular.md) | nova | `getResources` e leitura pelo próprio titular | — |
+| [013](013-gateway-fastify.md) | nova | Gateway em Fastify | — |
 
 A P-09 (latências da QP04) já estava decidida no próprio documento de requisitos.
 
@@ -24,3 +27,5 @@ A P-09 (latências da QP04) já estava decidida no próprio documento de requisi
 | P-07 | Linha de base da QP03 | M5 |
 | P-08 | Critério de "aceitável para uso clínico" (RNF4) | antes de rodar a QP04 |
 | P-10 | Ferramenta de carga na blockchain: o Caliper removeu o suporte ao Besu na versão 0.7.0. Opções: fixar a 0.6.0 (conector sem suporte) ou usar k6 com script próprio | M6 |
+| P-13 | Clientes do paciente e do médico (CLI ou página web, seção 4.1): não aparecem em nenhum marco | M4 |
+| P-14 | Marco do espelho `Consent` em FHIR (ADR 004) | M5 |
