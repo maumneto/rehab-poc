@@ -11,9 +11,11 @@
     "contracts",
     "infra",
     "gateway",
-    "tests/acceptance"
+    "tests/acceptance",
+    "synthetic-data"
   ],
   "scripts": {
+    "poc:subir": "bash infra/scripts/bootstrap.sh",
     "test": "npm test --workspaces --if-present",
     "coverage": "npm run coverage -w contracts",
     "rede:gerar": "node infra/scripts/gerar-rede.js",
@@ -23,6 +25,10 @@
     "contratos:fumaca": "npm run smoke:besu -w contracts",
     "gateway": "npm start -w gateway",
     "aceitacao": "npm start -w tests/acceptance",
-    "diagnostico": "bash scripts/diagnostico.sh"
+    "diagnostico": "bash scripts/diagnostico.sh",
+    "dados:gerar": "npm run gerar -w synthetic-data --",
+    "dados:contas": "npm run contas -w synthetic-data",
+    "dados:carregar": "npm run carregar -w synthetic-data --",
+    "dados:conferir": "npm run conferir -w synthetic-data"
   }
 }

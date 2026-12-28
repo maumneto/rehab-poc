@@ -1,0 +1,14 @@
+{
+  "name": "@rehab/synthetic-data",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "gerar": "node src/gerar.js",
+    "contas": "NODE_EXTRA_CA_CERTS=../infra/generated/tls/ca.crt node src/contas.js",
+    "carregar": "NODE_EXTRA_CA_CERTS=../infra/generated/tls/ca.crt node src/carregar.js",
+    "conferir": "node src/conferir.js",
+    "test": "node --test"
+  }
+}
