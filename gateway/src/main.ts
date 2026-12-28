@@ -45,7 +45,7 @@ const app = buildApp(
     storage: new IpfsStorage(env.IPFS_API_URL ?? "http://127.0.0.1:5001"),
     fhir: new HapiValidator(env.FHIR_VALIDATOR_URL ?? "https://127.0.0.1:8081/fhir"),
     auth: new OidcAuth(env.OIDC_ISSUER ?? "https://127.0.0.1:8443/realms/rehab", "rehab-gateway"),
-    keys: new OpenBaoKeys(env.OPENBAO_URL ?? "https://127.0.0.1:8200", cofre.token),
+    keys: new OpenBaoKeys(env.OPENBAO_URL ?? "https://127.0.0.1:18200", cofre.token),
     accounts: new FileAccounts(contas),
   },
   { logger: true, tls: { cert: pem("servidor.crt"), key: pem("servidor.key") } },

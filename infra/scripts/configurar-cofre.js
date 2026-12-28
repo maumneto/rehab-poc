@@ -5,7 +5,7 @@
 const { existsSync, readFileSync, writeFileSync } = require("node:fs");
 const path = require("node:path");
 
-const URL_COFRE = process.env.OPENBAO_URL ?? "https://127.0.0.1:8200";
+const URL_COFRE = process.env.OPENBAO_URL ?? "https://127.0.0.1:18200";
 const GERADOS = process.env.REHAB_GENERATED_DIR ?? path.join(__dirname, "../generated");
 const ARQUIVO_ADMIN = path.join(GERADOS, "cofre-admin.json");
 const ARQUIVO_GATEWAY = path.join(GERADOS, "cofre-gateway.json");

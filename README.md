@@ -60,7 +60,7 @@ Depois de gerada a rede, `docker compose` também funciona dentro de `infra/`.
 | IPFS, nós 1 e 2 (API) | `http://127.0.0.1:5001` e `5002` |
 | HAPI FHIR (só validação) | `https://127.0.0.1:8081/fhir` |
 | Keycloak | `https://127.0.0.1:8443` |
-| OpenBao | `https://127.0.0.1:8200` |
+| OpenBao | `https://127.0.0.1:18200` |
 | Gateway | `https://127.0.0.1:3000` |
 
 Os endereços `https` usam uma autoridade certificadora local. No `curl`, acrescente `--cacert infra/generated/tls/ca.crt`.
