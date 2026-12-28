@@ -10,10 +10,15 @@ elif [ ! -f generated/tls/ca.crt ]; then
   exit 1
 fi
 
+# Se já há contêineres da PoC no ar, as portas estão ocupadas por eles mesmos.
+if [ -z "$(docker compose ps -q)" ]; then
+  node scripts/verificar-portas.js
+fi
+
 # Com pouca memória no Docker, reduz a dos validadores para sobrar para o HAPI. Só para
 # desenvolvimento: as medições da QP04 usam o valor padrão.
 memoria_mib=$(($(docker info --format '{{.MemTotal}}') / 1048576))
-if [ "$memoria_mib" -lt 6000 ] && [ -z "${BESU_HEAP:-}" ]; then
+if [ "$memoria_mib" -lt 5500 ] && [ -z "${BESU_HEAP:-}" ]; then
   export BESU_HEAP=256m
   echo "O Docker tem ${memoria_mib} MiB: usando ${BESU_HEAP} por validador Besu."
   if [ "$memoria_mib" -lt 4800 ]; then
