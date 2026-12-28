@@ -22,6 +22,7 @@
     "contratos:implantar": "npm run deploy:besu -w contracts",
     "contratos:fumaca": "npm run smoke:besu -w contracts",
     "gateway": "npm start -w gateway",
-    "aceitacao": "npm start -w tests/acceptance"
+    "aceitacao": "npm start -w tests/acceptance",
+    "diagnostico": "bash scripts/diagnostico.sh"
   }
 }

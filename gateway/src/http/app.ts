@@ -57,7 +57,13 @@ const outcomeOf = (error: AppError): OperationOutcome =>
     issue: [{ severity: "error", code: error.code, diagnostics: error.message }],
   };
 
-export function buildApp(ports: Ports, options: { logger?: boolean } = {}) {
+export interface AppOptions {
+  logger?: boolean;
+  /** Certificado e chave em PEM. Sem eles, a API sobe em HTTP (só nos testes). */
+  tls?: { cert: string; key: string };
+}
+
+export function buildApp(ports: Ports, options: AppOptions = {}) {
   const audit = new AuditService(ports.ledger, ports.accounts);
   const consents = new ConsentService(ports.ledger, ports.accounts, audit);
   const { ledger, storage, fhir, keys, accounts } = ports;
@@ -65,6 +71,7 @@ export function buildApp(ports: Ports, options: { logger?: boolean } = {}) {
 
   const app = Fastify({
     logger: options.logger ?? false,
+    https: options.tls ? { ...options.tls, minVersion: "TLSv1.3" } : null,
     // Um campo com nome errado (ex.: "validuntil") deve ser recusado, e não ignorado.
     ajv: { customOptions: { removeAdditional: false } },
   });
@@ -128,7 +135,7 @@ export function buildApp(ports: Ports, options: { logger?: boolean } = {}) {
   );
 
   app.get("/health", { config: { public: true } }, async (_request, reply) => {
-    const checks = { ledger, storage, fhir };
+    const checks = { ledger, storage, fhir, keys };
     const status: Record<string, string> = {};
     await Promise.all(
       Object.entries(checks).map(async ([name, port]) => {
@@ -197,6 +204,22 @@ export function buildApp(ports: Ports, options: { logger?: boolean } = {}) {
         .send(resource);
     },
   );
+
+  app.put<{ Params: { type: string; id: string }; Body: FhirResource }>(
+    "/fhir/:type/:id",
+    { schema: { body: { type: "object" } } },
+    async (request, reply) => {
+      const { type, id } = request.params;
+      const resource = await resources.update(request.account, supported(type), id, request.body);
+      return reply.type(FHIR_JSON).send(resource);
+    },
+  );
+
+  app.delete<{ Params: { type: string; id: string } }>("/fhir/:type/:id", async (request, reply) => {
+    const { type, id } = request.params;
+    await resources.erase(request.account, supported(type), id);
+    return reply.status(204).send();
+  });
 
   app.get<{ Params: { type: string; id: string } }>("/fhir/:type/:id", async (request, reply) => {
     const { type, id } = request.params;

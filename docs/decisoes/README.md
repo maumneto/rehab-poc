@@ -17,6 +17,9 @@ Uma decisão por arquivo. O documento de requisitos fica como foi escrito; quand
 | [011](011-cifragem-antecipada.md) | nova | Cifragem já no M2, com chaves em arquivo até o M3 | — |
 | [012](012-listagem-e-leitura-do-titular.md) | nova | `getResources` e leitura pelo próprio titular | — |
 | [013](013-gateway-fastify.md) | nova | Gateway em Fastify | — |
+| [014](014-openbao-persistente.md) | nova | OpenBao persistente, e não em modo dev | Cap. 5: declarar as limitações |
+| [015](015-tls.md) | nova | TLS 1.3 no gateway, Keycloak, OpenBao e HAPI | Cap. 5: declarar que Besu e IPFS ficam sem TLS |
+| [016](016-ordem-da-eliminacao.md) | nova | O contrato autoriza antes de o conteúdo ser destruído | — |
 
 A P-09 (latências da QP04) já estava decidida no próprio documento de requisitos.
 

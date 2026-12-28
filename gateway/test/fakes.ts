@@ -1,5 +1,5 @@
 // Implementações em memória das portas. Mostram também que o núcleo não depende da plataforma (RNF5).
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import {
   AppError,
   unavailable,
@@ -47,6 +47,7 @@ export function setup() {
     /** Ordem das chamadas às portas. */
     calls: [] as string[],
     auditDown: false,
+    storageDown: false,
   };
   const receipt = { txHash: "0xtx", blockNumber: 1 };
   const accounts = Object.values(users);
@@ -54,6 +55,13 @@ export function setup() {
     resourceType: "OperationOutcome",
     issue: [{ severity, code: "processing", diagnostics: "teste" }],
   });
+
+  /** Como no contrato: só o titular altera. */
+  const owned = (patient: string, resource: string) => {
+    const record = state.resources.get(resource)!;
+    if (record.patient !== patient) throw new AppError(403, "forbidden", "não é o titular");
+    return record;
+  };
 
   const app = buildApp({
     accounts: {
@@ -85,16 +93,23 @@ export function setup() {
         state.calls.push("storage.get");
         return state.contents.get(cid)!;
       },
+      async remove(cid) {
+        state.calls.push("storage.remove");
+        if (state.storageDown) throw unavailable("IPFS");
+        state.contents.delete(cid);
+      },
       async ping() {},
     },
     keys: {
-      async create() {
-        const keyId = randomUUID();
-        const keys = { encryption: randomBytes(32), mac: randomBytes(32) };
+      async save(keyId, keys) {
         state.keys.set(keyId, keys);
-        return { keyId, ...keys };
       },
       get: async (keyId) => state.keys.get(keyId) ?? null,
+      async destroy(keyId) {
+        state.calls.push("keys.destroy");
+        state.keys.delete(keyId);
+      },
+      async ping() {},
     },
     ledger: {
       async grantConsent(patient, policy) {
@@ -131,7 +146,19 @@ export function setup() {
       },
       listPolicies: async (patient) => [...state.policies.values()].filter((p) => p.patient === patient),
       async registerResource(patient, { resource, ...record }) {
+        if (state.resources.has(resource)) throw new AppError(409, "duplicate", "já existe");
         state.resources.set(resource, { ...record, patient, version: 1, status: "ACTIVE" });
+        return receipt;
+      },
+      async updateResource(patient, { resource, cid, commitment }) {
+        state.calls.push("ledger.update");
+        const record = owned(patient, resource);
+        state.resources.set(resource, { ...record, cid, commitment, version: record.version + 1 });
+        return receipt;
+      },
+      async eraseResource(patient, resource) {
+        state.calls.push("ledger.erase");
+        state.resources.set(resource, { ...owned(patient, resource), status: "ERASED" });
         return receipt;
       },
       getResource: async (resource) => state.resources.get(resource) ?? null,
@@ -151,7 +178,7 @@ export function setup() {
     },
   });
 
-  async function call(user: UserName | null, method: "GET" | "POST" | "DELETE", url: string, body?: unknown) {
+  async function call(user: UserName | null, method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown) {
     const response = await app.inject({
       method,
       url,
@@ -161,7 +188,7 @@ export function setup() {
       },
       payload: body ? JSON.stringify(body) : undefined,
     });
-    return { status: response.statusCode, headers: response.headers, body: response.json() };
+    return { status: response.statusCode, headers: response.headers, body: response.body ? response.json() : null };
   }
 
   /** Envia uma Observation do paciente e devolve seu caminho. */

@@ -100,7 +100,7 @@ describe("conteúdo fora da cadeia (DA4)", () => {
       tag: { ...envelope, tag: flip(envelope.tag) },
       "tag curta": { ...envelope, tag: envelope.tag.slice(0, 8) },
       alg: { ...envelope, alg: "none" },
-      keyId: { ...envelope, keyId: "../contas" },
+      keyId: { ...envelope, keyId: `0x${"0".repeat(64)}` },
       vazio: {},
     };
     for (const [name, value] of Object.entries(variants)) {
@@ -111,6 +111,101 @@ describe("conteúdo fora da cadeia (DA4)", () => {
     }
     state.contents.set(cid, Buffer.from("não é JSON"));
     assert.equal((await call("paciente", "GET", url)).status, 409);
+  });
+});
+
+describe("correção (RF6)", () => {
+  const corrected = (url: string, extra = {}) => ({
+    ...observation(),
+    id: url.split("/").at(-1),
+    code: { text: "Valor corrigido" },
+    ...extra,
+  });
+
+  it("entrega a nova versão e elimina a anterior, depois de a cadeia confirmar", async () => {
+    const { call, state, sendObservation } = setup();
+    const url = await sendObservation();
+    const [oldCid] = state.contents.keys();
+    const [oldKey] = state.keys.keys();
+
+    const { status, body } = await call("paciente", "PUT", url, corrected(url));
+    assert.equal(status, 200);
+    assert.equal(body.meta.versionId, "2");
+    assert.deepEqual(state.calls, [
+      "validate",
+      "ledger.update",
+      "log WRITE PERMIT",
+      "keys.destroy",
+      "storage.remove",
+    ]);
+    assert.equal(state.contents.size, 1);
+    assert.ok(!state.contents.has(oldCid!) && !state.keys.has(oldKey!));
+    assert.equal((await call("paciente", "GET", url)).body.code.text, "Valor corrigido");
+  });
+
+  it("recusa quem não é o titular, registra a tentativa e não altera nada", async () => {
+    const { call, state, sendObservation, grant } = setup();
+    const url = await sendObservation();
+    await grant("medicoA");
+    for (const user of ["medicoA", "sistema", "outroPaciente"] as const) {
+      state.calls.length = 0;
+      assert.equal((await call(user, "PUT", url, corrected(url))).status, 403, user);
+      assert.deepEqual(state.calls, ["log WRITE DENY"], user);
+    }
+    assert.equal(state.contents.size, 1);
+  });
+
+  it("recusa id divergente, recurso inválido e troca de paciente", async () => {
+    const { call, state, sendObservation } = setup();
+    const url = await sendObservation();
+    const put = async (extra: object) => (await call("paciente", "PUT", url, corrected(url, extra))).status;
+    assert.equal(await put({ id: "outro" }), 400);
+    assert.equal(await put({ status: undefined }), 422);
+    assert.equal(await put({ subject: { reference: "Patient/outro" } }), 403);
+    assert.equal([...state.resources.values()][0]!.version, 1);
+  });
+});
+
+describe("eliminação (RF6)", () => {
+  it("o contrato autoriza antes de a chave e o conteúdo serem destruídos (ADR 016)", async () => {
+    const { call, state, sendObservation, grant } = setup();
+    const url = await sendObservation();
+    await grant("medicoA");
+    state.calls.length = 0;
+
+    assert.equal((await call("paciente", "DELETE", url)).status, 204);
+    assert.deepEqual(state.calls, ["ledger.erase", "log ERASE PERMIT", "keys.destroy", "storage.remove"]);
+    assert.equal(state.contents.size + state.keys.size, 0);
+    for (const user of ["medicoA", "paciente"] as const) {
+      assert.equal((await call(user, "GET", url)).status, 410);
+    }
+    assert.equal((await call("paciente", "PUT", url, { ...observation(), id: url.split("/").at(-1) })).status, 410);
+  });
+
+  it("recusa quem não é o titular sem destruir nada", async () => {
+    const { call, state, sendObservation, grant } = setup();
+    const url = await sendObservation();
+    await grant("medicoA");
+    state.calls.length = 0;
+    assert.equal((await call("medicoA", "DELETE", url)).status, 403);
+    assert.deepEqual(state.calls, ["log ERASE DENY"]);
+    assert.equal((await call("paciente", "GET", url)).status, 200);
+  });
+
+  it("se a limpeza falhar, avisa, e repetir o pedido a conclui sem novo evento", async () => {
+    const { call, state, sendObservation } = setup();
+    const url = await sendObservation();
+    state.storageDown = true;
+    const failed = await call("paciente", "DELETE", url);
+    assert.equal(failed.status, 503);
+    assert.match(failed.body.issue[0].diagnostics, /remoção do conteúdo antigo não terminou/);
+    assert.equal(state.keys.size, 0);
+
+    state.storageDown = false;
+    const events = state.events.length;
+    assert.equal((await call("paciente", "DELETE", url)).status, 204);
+    assert.equal(state.contents.size, 0);
+    assert.equal(state.events.length, events);
   });
 });
 
@@ -153,6 +248,15 @@ describe("envio (RF4)", () => {
     );
     assert.equal(await post("outroPaciente", "Observation", observation()), 403);
     assert.equal(await post("medicoA", "Observation", observation()), 403);
+  });
+
+  it("não deixa cópia cifrada nem chave quando o contrato recusa o registro", async () => {
+    const { call, state } = setup();
+    const patient = { resourceType: "Patient", status: "x" };
+    assert.equal((await call("paciente", "POST", "/fhir/Patient", patient)).status, 201);
+    assert.equal((await call("paciente", "POST", "/fhir/Patient", patient)).status, 409);
+    assert.equal(state.contents.size, 1);
+    assert.equal(state.keys.size, 1);
   });
 
   it("avisa que a escrita valeu quando só a auditoria falha", async () => {

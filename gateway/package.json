@@ -5,7 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "start": "tsx src/main.ts",
+    "start": "NODE_EXTRA_CA_CERTS=../infra/generated/tls/ca.crt tsx src/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsc --noEmit && node --import tsx --test test/*.test.ts"
   },
