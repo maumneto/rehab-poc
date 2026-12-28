@@ -13,6 +13,7 @@ const PORTAS = new Map([
   [8443, "keycloak"],
   [18200, "openbao"],
 ]);
+const PORTA_DO_GATEWAY = new Map([[3000, "gateway"]]);
 
 function livre(porta) {
   return new Promise((resolve) => {
@@ -32,12 +33,17 @@ async function portasOcupadas(portas) {
   return ocupadas;
 }
 
-async function main() {
+function portasDaRede() {
   const { validadores } = JSON.parse(
     readFileSync(path.join(__dirname, "../generated/rede.json"), "utf8"),
   );
   const portas = new Map(PORTAS);
   for (let i = 1; i <= validadores; i++) portas.set(8544 + i, `besu-validator-${i}`);
+  return portas;
+}
+
+async function main() {
+  const portas = process.argv.includes("--gateway") ? PORTA_DO_GATEWAY : portasDaRede();
 
   const ocupadas = await portasOcupadas(portas);
   if (ocupadas.length === 0) return;
@@ -47,6 +53,6 @@ async function main() {
   process.exitCode = 1;
 }
 
-module.exports = { PORTAS, portasOcupadas };
+module.exports = { PORTAS, PORTA_DO_GATEWAY, portasOcupadas };
 
 if (require.main === module) main();

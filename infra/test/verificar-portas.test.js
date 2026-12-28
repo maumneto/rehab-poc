@@ -5,7 +5,7 @@ const { readFileSync } = require("node:fs");
 const net = require("node:net");
 const path = require("node:path");
 const { test } = require("node:test");
-const { PORTAS, portasOcupadas } = require("../scripts/verificar-portas.js");
+const { PORTAS, PORTA_DO_GATEWAY, portasOcupadas } = require("../scripts/verificar-portas.js");
 
 const escutar = () =>
   new Promise((resolve) => {
@@ -27,5 +27,5 @@ test("aponta só as portas ocupadas, mesmo por quem escuta em todas as interface
 test("a lista confere com as portas publicadas no Compose", () => {
   const compose = readFileSync(path.join(__dirname, "../docker-compose.yml"), "utf8");
   const publicadas = [...compose.matchAll(/127\.0\.0\.1:(\d+):\d+/g)].map(([, porta]) => Number(porta));
-  assert.deepEqual(publicadas.sort(), [...PORTAS.keys()].sort());
+  assert.deepEqual(publicadas.sort(), [...PORTAS.keys(), ...PORTA_DO_GATEWAY.keys()].sort());
 });

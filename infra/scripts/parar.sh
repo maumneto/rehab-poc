@@ -3,6 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Inclui o gateway, que fica em um perfil separado.
+export COMPOSE_PROFILES=completo
+
 case "${1:-}" in
   "")
     docker compose down

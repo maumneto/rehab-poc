@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 if [ ! -f generated/genesis.json ]; then
   node scripts/gerar-rede.js
-elif [ ! -f generated/tls/ca.crt ]; then
+elif ! grep -qs rehab-web generated/keycloak-realm.json; then
   echo "A rede em infra/generated é de uma versão anterior. Apague-a com: npm run rede:parar -- --limpar" >&2
   exit 1
 fi

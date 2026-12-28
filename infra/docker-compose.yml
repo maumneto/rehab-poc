@@ -78,6 +78,42 @@ services:
     networks: [app]
     restart: unless-stopped
 
+  # Sobe com "npm run poc:subir", depois de os contratos serem implantados. Para desenvolver, use
+  # "npm run gateway", que roda fora do Docker.
+  gateway:
+    profiles: [completo]
+    build:
+      context: ..
+      dockerfile: gateway/Dockerfile
+    image: rehab/gateway:local
+    # As credenciais em generated/ só podem ser lidas pelo dono dos arquivos.
+    user: "${REHAB_UID:-1000}:${REHAB_GID:-1000}"
+    environment:
+      HOST: 0.0.0.0
+      NODE_EXTRA_CA_CERTS: /config/tls/ca.crt
+      REHAB_GENERATED_DIR: /config
+      BESU_RPC_URL: http://besu-validator-1:8545
+      IPFS_API_URL: http://ipfs-node-1:5001
+      FHIR_VALIDATOR_URL: https://hapi-fhir:8080/fhir
+      OPENBAO_URL: https://openbao:8200
+      # O token é emitido para o endereço que o navegador usa; as chaves vêm pela rede interna.
+      OIDC_ISSUER: https://127.0.0.1:8443/realms/rehab
+      OIDC_JWKS_URL: https://keycloak:8443/realms/rehab/protocol/openid-connect/certs
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - ./generated/contas.json:/config/contas.json:ro
+      - ./generated/pacientes.json:/config/pacientes.json:ro
+      - ./generated/contratos.json:/config/contratos.json:ro
+      - ./generated/cofre-gateway.json:/config/cofre-gateway.json:ro
+      - ./generated/tls:/config/tls:ro
+    networks: [app]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('https://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 15s
+      retries: 24
+    restart: unless-stopped
+
 networks:
   app: {}
   # Só tráfego entre validadores, para que a latência da QP04 afete apenas o consenso.
