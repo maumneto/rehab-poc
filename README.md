@@ -10,7 +10,7 @@ A PoC faz parte da tese de doutorado de Maurício Moreira Neto (MDCC-UFC). **Usa
 - [x] **M1. Contratos:** consentimento, auditoria e registro de recursos
 - [x] **M2. Gateway:** API REST, autenticação, cifragem e fluxos de envio, concessão, acesso, auditoria e revogação
 - [x] **M3. Segurança e RF6:** OpenBao, TLS, correção e eliminação
-- [ ] **M4. Dados e implantação:** Synthea, *bootstrap* completo e diagrama de implantação
+- [x] **M4. Dados e implantação:** Synthea, página web, preparação com um comando e diagrama de implantação
 - [ ] **M5. Interoperabilidade (QP03)**
 - [ ] **M6. Desempenho (QP04)**
 
@@ -21,38 +21,43 @@ Os 17 casos de aceitação (CT-01 a CT-17) são executados de ponta a ponta.
 Requisitos: Docker com Compose, Node.js 22 ou superior e `curl`. Reserve ao menos 5 GB de memória para o Docker.
 
 ```bash
-bash scripts/check-env.sh        # confere as ferramentas
-npm ci                           # instala as dependências
-npm run rede:subir               # gera a rede, sobe os contêineres e espera ficarem prontos
-npm run contratos:implantar      # implanta os contratos
-npm run gateway                  # inicia a API em https://127.0.0.1:3000; deixe este terminal aberto
+npm ci
+npm run poc:subir                # prepara tudo do zero e carrega 100 pacientes sintéticos
 ```
 
-Em outro terminal:
+Na primeira vez, conte com 20 a 30 minutos, a maior parte na carga dos dados. O comando pode ser interrompido e repetido: o que já foi feito é reaproveitado.
+
+Depois, abra <https://127.0.0.1:3000>. O navegador vai avisar que não conhece o certificado, porque ele é local; aceite para continuar, também na tela de login. Os usuários (`paciente`, `medicoA`, `medicoB`, `cuidador`) e suas senhas estão em `infra/generated/contas.json`, e os dos pacientes sintéticos, em `infra/generated/pacientes.json`.
 
 ```bash
 npm run aceitacao                # executa CT-01 a CT-17 e grava o relatório
+npm run dados:conferir           # confere se todo recurso tem evento de auditoria
 npm run rede:parar               # para o ambiente e mantém os dados
 npm run rede:parar -- --limpar   # para e apaga a rede, as chaves e os dados
 ```
 
-O relatório de cada execução fica em `tests/acceptance/relatorios/`, em Markdown e JSON, com o resultado de cada caso e os dados da máquina. A pasta está fora do Git.
+O relatório de cada aceitação fica em `tests/acceptance/relatorios/`, em Markdown e JSON, com o resultado de cada caso e os dados da máquina. A pasta está fora do Git. O CT-15 altera um arquivo dentro do contêiner `ipfs-node-1`, e o CT-17 desliga e religa um validador. Por isso, não rode a aceitação durante uma medição.
 
-O CT-15 altera um arquivo dentro do contêiner `ipfs-node-1`, e o CT-17 desliga e religa um validador. Por isso, não rode a aceitação durante uma medição.
+### Etapa por etapa
+
+Para desenvolver, as mesmas etapas podem ser executadas separadamente, com o gateway fora do Docker:
+
+```bash
+npm run rede:gerar -- --validadores 7   # opcional; o padrão é 4
+npm run rede:subir                      # rede Besu, IPFS, Keycloak, OpenBao e HAPI
+npm run contratos:implantar
+npm run contratos:fumaca                # opcional; testa só os contratos
+npm run dados:gerar -- --pacientes 20 --recursos 50
+npm run dados:contas
+npm run gateway                         # deixe este terminal aberto
+npm run dados:carregar                  # em outro terminal
+```
+
+Reinicie o gateway sempre que implantar os contratos ou criar contas. Se ele já estiver em contêiner, pare-o antes com `cd infra && docker compose --profile completo stop gateway`.
 
 A cada início do HAPI, o `rede:subir` faz uma primeira validação, que pode levar alguns minutos em máquinas com pouca memória. Se o contêiner do HAPI reiniciar, rode `npm run rede:subir` de novo antes de usar o gateway.
 
 Se algo não responder, rode `npm run diagnostico`. Ele grava o estado dos contêineres em `logs/diagnostico.txt`, sem senhas nem chaves.
-
-Depois de implantar os contratos de novo, reinicie o gateway. Para testar só os contratos, sem o gateway, use `npm run contratos:fumaca`.
-
-Para outra quantidade de validadores, gere a rede antes de subir:
-
-```bash
-npm run rede:gerar -- --validadores 7 --periodo 1
-```
-
-Depois de gerada a rede, `docker compose` também funciona dentro de `infra/`.
 
 | Serviço | Endereço local |
 |---|---|
@@ -69,7 +74,7 @@ As chaves e senhas em `infra/generated/` são de desenvolvimento, ficam em claro
 
 ## API do gateway
 
-Todas as rotas exigem token do Keycloak, menos `/health` e `/metrics`. Erros em `/fhir` voltam como `OperationOutcome`.
+Todas as rotas exigem token do Keycloak, menos `/health`, `/metrics` e os arquivos da página web. Erros em `/fhir` voltam como `OperationOutcome`.
 
 | Método e rota | O que faz |
 |---|---|
@@ -81,6 +86,8 @@ Todas as rotas exigem token do Keycloak, menos `/health` e `/metrics`. Erros em 
 | `PUT /fhir/{tipo}/{id}` | Corrige um recurso e elimina a versão anterior |
 | `DELETE /fhir/{tipo}/{id}` | Elimina um recurso |
 | `GET /fhir/{tipo}?patient={id}` | Busca, com `_count` e `_offset` |
+| `GET /fhir/Practitioner` e `GET /fhir/RelatedPerson` | Lista quem pode receber acesso |
+| `GET /me` | Mostra quem está conectado |
 | `GET /audit` | Lista os eventos do paciente, com `limit` e `offset` |
 | `GET /health` e `GET /metrics` | Saúde dos serviços e métricas do Prometheus |
 
@@ -89,7 +96,7 @@ Tipos aceitos: `Patient`, `Observation`, `Condition` e `Encounter`. Os usuários
 ## Testes
 
 ```bash
-npm test             # contratos, gateway e gerador da rede; não precisa de Docker
+npm test             # contratos, gateway, gerador da rede e dados sintéticos; não precisa de Docker
 npm run coverage     # falha se menos de 90% das funções forem cobertas
 ```
 
@@ -104,18 +111,20 @@ O Slither aponta o uso de `block.timestamp` (severidade baixa). É esperado: a v
 ## Estrutura
 
 ```text
-contracts/   contratos em Solidity, testes e scripts de implantação
-gateway/     API REST: núcleo, portas e adaptadores
-infra/       Docker Compose, geração da rede e configuração do IPFS
-scripts/     verificação do ambiente
-tests/       casos de teste de aceitação
-docs/        requisitos e decisões
+contracts/       contratos em Solidity, testes e scripts de implantação
+gateway/         API REST (núcleo, portas e adaptadores) e página web
+synthetic-data/  geração, seleção e carga dos pacientes sintéticos
+infra/           Docker Compose, geração da rede e configuração do IPFS
+scripts/         verificação do ambiente
+tests/           casos de teste de aceitação
+docs/            requisitos e decisões
 ```
 
-As pastas `fhir/`, `synthetic-data/` e `experiments/` serão criadas nos marcos correspondentes.
+As pastas `fhir/` e `experiments/` serão criadas nos marcos correspondentes.
 
 ## Documentação
 
+- [Visão de implantação](docs/implantacao.png), em [LaTeX](docs/implantacao.tex) para a tese e em [draw.io](docs/implantacao.drawio)
 - [Requisitos da PoC](docs/REQUISITOS-POC-REHAB.md)
 - [Decisões (ADRs) e pendências](docs/decisoes/README.md)
 
