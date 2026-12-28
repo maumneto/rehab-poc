@@ -10,8 +10,10 @@ import {
 } from "../domain.ts";
 import type { AccountPort, AuthPort, FhirPort, KeyPort, LedgerPort, StoragePort } from "../ports.ts";
 import { AuditService } from "../services/audit.ts";
+import { DIRECTORY_TYPES, DirectoryService } from "../services/directory.ts";
 import { ConsentService, type ConsentRequest } from "../services/consents.ts";
 import { ResourceService } from "../services/resources.ts";
+import { registerWeb } from "./web.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -61,6 +63,8 @@ export interface AppOptions {
   logger?: boolean;
   /** Certificado e chave em PEM. Sem eles, a API sobe em HTTP (só nos testes). */
   tls?: { cert: string; key: string };
+  /** Provedor de identidade da página web. Sem ele, a página não é servida. */
+  webIssuer?: string;
 }
 
 export function buildApp(ports: Ports, options: AppOptions = {}) {
@@ -183,6 +187,28 @@ export function buildApp(ports: Ports, options: AppOptions = {}) {
     },
     async (request) => audit.list(request.account, request.query.offset, request.query.limit),
   );
+
+  // Quem está conectado, para a página web.
+  app.get("/me", async ({ account }) => ({
+    reference: account.reference,
+    role: account.role,
+    name: account.name ?? account.reference,
+  }));
+
+  const directory = new DirectoryService(accounts);
+  for (const type of DIRECTORY_TYPES) {
+    app.get(`/fhir/${type}`, async (_request, reply) => {
+      const entry = directory.list(type).map((resource) => ({ resource, search: { mode: "match" } }));
+      return reply
+        .type(FHIR_JSON)
+        .send({ resourceType: "Bundle", type: "searchset", total: entry.length, entry });
+    });
+    app.get<{ Params: { id: string } }>(`/fhir/${type}/:id`, async (request, reply) =>
+      reply.type(FHIR_JSON).send(directory.get(type, request.params.id)),
+    );
+  }
+
+  if (options.webIssuer) registerWeb(app, options.webIssuer);
 
   const supported = (type: string): ResourceType => {
     if (!(RESOURCE_TYPES as readonly string[]).includes(type)) {

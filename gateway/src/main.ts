@@ -20,7 +20,12 @@ function load<T>(name: string, hint: string): T {
   return JSON.parse(readFileSync(file, "utf8")) as T;
 }
 
-const contas = load<AccountsFile>("contas.json", "npm run rede:subir");
+const pacientes = path.join(generated, "pacientes.json");
+const contas = {
+  ...load<AccountsFile>("contas.json", "npm run rede:subir"),
+  // Pacientes sintéticos, se já tiverem sido criados (npm run dados:contas).
+  ...(existsSync(pacientes) ? (JSON.parse(readFileSync(pacientes, "utf8")) as AccountsFile) : {}),
+};
 const contratos = load<{
   chainId: number;
   ConsentContract: string;
@@ -39,16 +44,22 @@ const ledger = new BesuLedger({
   userKeys: new Map(Object.values(contas).map((conta) => [conta.address, conta.privateKey])),
 });
 
+const issuer = env.OIDC_ISSUER ?? "https://127.0.0.1:8443/realms/rehab";
+
 const app = buildApp(
   {
     ledger,
     storage: new IpfsStorage(env.IPFS_API_URL ?? "http://127.0.0.1:5001"),
     fhir: new HapiValidator(env.FHIR_VALIDATOR_URL ?? "https://127.0.0.1:8081/fhir"),
-    auth: new OidcAuth(env.OIDC_ISSUER ?? "https://127.0.0.1:8443/realms/rehab", "rehab-gateway"),
+    auth: new OidcAuth(issuer, "rehab-gateway", env.OIDC_JWKS_URL),
     keys: new OpenBaoKeys(env.OPENBAO_URL ?? "https://127.0.0.1:18200", cofre.token),
     accounts: new FileAccounts(contas),
   },
-  { logger: true, tls: { cert: pem("servidor.crt"), key: pem("servidor.key") } },
+  {
+    logger: true,
+    tls: { cert: pem("servidor.crt"), key: pem("servidor.key") },
+    webIssuer: issuer,
+  },
 );
 app.addHook("onClose", async () => ledger.close());
 

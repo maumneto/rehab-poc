@@ -9,6 +9,7 @@ import type {
   Policy,
   Receipt,
   ResourceRecord,
+  Role,
 } from "./domain.ts";
 
 /** Camada de confiança. As operações de escrita só terminam depois da finalidade do bloco. */
@@ -82,4 +83,5 @@ export interface AccountPort {
   bySubject(subject: string): Account | undefined;
   byReference(reference: string): Account | undefined;
   byAddress(address: string): Account | undefined;
+  byRole(role: Role): Account[];
 }
