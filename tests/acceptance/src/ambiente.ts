@@ -34,9 +34,12 @@ export const provedor = new JsonRpcProvider(env.BESU_RPC_URL ?? "http://127.0.0.
   pollingInterval: 100,
 });
 
-const tokens = new Map<Usuario, Promise<string>>();
+const tokens = new Map<Usuario, { valor: string; renovarEm: number }>();
 
-async function pedirToken(usuario: Usuario): Promise<string> {
+/** Token do usuário, renovado antes de vencer: a execução pode durar mais que a validade dele. */
+async function token(usuario: Usuario): Promise<string> {
+  const atual = tokens.get(usuario);
+  if (atual && Date.now() < atual.renovarEm) return atual.valor;
   const resposta = await fetch(`${EMISSOR}/protocol/openid-connect/token`, {
     method: "POST",
     body: new URLSearchParams({
@@ -46,8 +49,10 @@ async function pedirToken(usuario: Usuario): Promise<string> {
       password: contas[usuario].senha,
     }),
   });
-  const corpo = (await resposta.json()) as { access_token?: string };
+  const corpo = (await resposta.json()) as { access_token?: string; expires_in: number };
   assert.ok(corpo.access_token, `login de ${usuario} falhou: ${JSON.stringify(corpo)}`);
+  // Renova na metade da validade.
+  tokens.set(usuario, { valor: corpo.access_token, renovarEm: Date.now() + corpo.expires_in * 500 });
   return corpo.access_token;
 }
 
@@ -65,8 +70,7 @@ export async function api(
 ): Promise<Resposta> {
   const cabecalhos: Record<string, string> = {};
   if (usuario) {
-    if (!tokens.has(usuario)) tokens.set(usuario, pedirToken(usuario));
-    cabecalhos.authorization = `Bearer ${await tokens.get(usuario)}`;
+    cabecalhos.authorization = `Bearer ${await token(usuario)}`;
   }
   if (corpo) cabecalhos["content-type"] = "application/json";
   const resposta = await fetch(`${GATEWAY}${rota}`, {
@@ -92,6 +96,7 @@ export async function errosDeConformidade(recurso: { resourceType: string }): Pr
     method: "POST",
     headers: { "content-type": "application/fhir+json", accept: "application/fhir+json" },
     body: JSON.stringify(recurso),
+    signal: AbortSignal.timeout(60_000),
   });
   const resultado = (await resposta.json()) as {
     resourceType: string;
@@ -206,5 +211,15 @@ export async function conferirGateway() {
   }
   if (resposta.status !== 200) {
     throw new Error(`o gateway está degradado: ${JSON.stringify(resposta.corpo)}`);
+  }
+}
+
+/** Sem o validador, todos os casos falhariam pelo mesmo motivo: melhor parar antes, com a causa. */
+export async function conferirValidador() {
+  try {
+    await errosDeConformidade({ resourceType: "Patient" });
+  } catch (erro) {
+    const causa = erro instanceof Error ? (erro.cause ?? erro) : erro;
+    throw new Error(`o validador HAPI não consegue validar (${String(causa)}); rode npm run diagnostico`);
   }
 }

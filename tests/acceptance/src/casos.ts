@@ -81,8 +81,9 @@ async function conceder(medico: Usuario, tipos: Tipo[], validade = {}): Promise<
 
 /** Cada caso parte de um paciente sem políticas ativas. */
 async function revogarTudo() {
-  const { corpo } = await api("paciente", "GET", "/consents");
-  for (const politica of corpo) {
+  const resposta = await api("paciente", "GET", "/consents");
+  esperarStatus(resposta, 200, "listagem de políticas");
+  for (const politica of resposta.corpo) {
     if (politica.status !== "ACTIVE") continue;
     esperarStatus(await api("paciente", "DELETE", `/consents/${politica.policyId}`), 200, "revogação");
   }
@@ -99,9 +100,10 @@ async function lerNegado(usuario: Usuario, recurso: string) {
 async function eventos() {
   const todos: Record<string, string>[] = [];
   for (;;) {
-    const { corpo } = await api("paciente", "GET", `/audit?limit=500&offset=${todos.length}`);
-    todos.push(...corpo);
-    if (corpo.length < 500) return todos;
+    const resposta = await api("paciente", "GET", `/audit?limit=500&offset=${todos.length}`);
+    esperarStatus(resposta, 200, "consulta da auditoria");
+    todos.push(...resposta.corpo);
+    if (resposta.corpo.length < 500) return todos;
   }
 }
 

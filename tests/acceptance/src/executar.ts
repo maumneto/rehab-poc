@@ -1,9 +1,10 @@
-import { conferirGateway, provedor } from "./ambiente.ts";
+import { conferirGateway, conferirValidador, provedor } from "./ambiente.ts";
 import { casos } from "./casos.ts";
 import { gravarRelatorio, type Resultado } from "./relatorio.ts";
 
 async function main() {
   await conferirGateway();
+  await conferirValidador();
   const inicio = new Date();
   const resultados: Resultado[] = [];
 
