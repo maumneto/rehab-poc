@@ -40,6 +40,8 @@ O relatório de cada execução fica em `tests/acceptance/relatorios/`, em Markd
 
 O CT-15 altera um arquivo dentro do contêiner `ipfs-node-1`, e o CT-17 desliga e religa um validador. Por isso, não rode a aceitação durante uma medição.
 
+Se algo não responder, rode `npm run diagnostico`. Ele grava o estado dos contêineres em `logs/diagnostico.txt`, sem senhas nem chaves.
+
 Depois de implantar os contratos de novo, reinicie o gateway. Para testar só os contratos, sem o gateway, use `npm run contratos:fumaca`.
 
 Para outra quantidade de validadores, gere a rede antes de subir:
