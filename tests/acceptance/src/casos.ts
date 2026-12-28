@@ -213,7 +213,7 @@ export const casos: Caso[] = [
 
       const novos = (await eventos()).slice(antes);
       const semInstante = novos.map(({ timestamp: _, ...evento }) => evento);
-      const leitura = { target: keccakId(recurso), action: "READ" };
+      const leitura = { target: keccakId(recurso), resourceType: "Observation", action: "READ" };
       assert.deepEqual(semInstante, [
         { requester: contas.medicoA.referencia, ...leitura, decision: "PERMIT" },
         { requester: contas.medicoB.referencia, ...leitura, decision: "DENY" },
@@ -372,6 +372,8 @@ export const casos: Caso[] = [
       esperarStatus(resposta, 409, "leitura do conteúdo adulterado");
       assert.equal(resposta.corpo.resourceType, "OperationOutcome");
       assert.equal((await eventos()).length, antes, "não deveria haver registro de entrega");
+      // Sem isto, o recurso adulterado faria toda busca deste paciente responder 409.
+      esperarStatus(await api("paciente", "DELETE", `/fhir/${recurso}`), 204, "limpeza");
       return "200 antes; 409 depois de alterar um caractere no disco do nó IPFS";
     },
   },
