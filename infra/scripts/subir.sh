@@ -31,8 +31,8 @@ esperar() {
 
 https() { curl -fsS -m 10 --cacert generated/tls/ca.crt "$1"; }
 validar() {
-  curl -fsS -m 120 --cacert generated/tls/ca.crt -H 'content-type: application/fhir+json' \
-    -d '{"resourceType":"Patient"}' 'https://127.0.0.1:8081/fhir/Patient/$validate'
+  curl -fsS -m 900 --cacert generated/tls/ca.crt -H 'content-type: application/fhir+json' \
+    -d @hapi/aquecimento.json 'https://127.0.0.1:8081/fhir/Observation/$validate'
 }
 ipfs_responde() { curl -fsS -m 5 -X POST "http://127.0.0.1:$1/api/v0/id"; }
 
@@ -48,8 +48,10 @@ esperar "ipfs-node-1" 60 ipfs_responde 5001
 esperar "ipfs-node-2" 60 ipfs_responde 5002
 esperar "ligação entre os nós IPFS" 60 ligar_ipfs
 esperar "hapi-fhir" 300 https https://127.0.0.1:8081/fhir/metadata
-# A primeira validação carrega os perfis do FHIR e é a mais pesada: melhor fazê-la aqui.
-esperar "hapi-fhir (validando)" 300 validar
+# A primeira validação carrega perfis e terminologias do FHIR. Com pouca memória no Docker, já levou
+# mais de 5 minutos, acima do limite do gateway. As seguintes levam segundos.
+echo "Aquecendo o validador FHIR; na primeira vez pode levar alguns minutos..."
+esperar "hapi-fhir (validando)" 900 validar
 esperar "keycloak" 180 https https://127.0.0.1:8443/realms/rehab
 esperar "openbao (inicializado e aberto)" 90 node scripts/configurar-cofre.js
 echo "Ambiente no ar."
