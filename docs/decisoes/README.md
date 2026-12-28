@@ -20,6 +20,10 @@ Uma decisão por arquivo. O documento de requisitos fica como foi escrito; quand
 | [014](014-openbao-persistente.md) | nova | OpenBao persistente, e não em modo dev | Cap. 5: declarar as limitações |
 | [015](015-tls.md) | nova | TLS 1.3 no gateway, Keycloak, OpenBao e HAPI | Cap. 5: declarar que Besu e IPFS ficam sem TLS |
 | [016](016-ordem-da-eliminacao.md) | nova | O contrato autoriza antes de o conteúdo ser destruído | — |
+| [017](017-dados-sinteticos.md) | nova | 100 pacientes do Synthea, até 50 recursos cada | Cap. 5: descrever os dados e a semente |
+| [018](018-pagina-web-e-diretorio.md) | P-13 | Página web e diretório de profissionais | — |
+| [019](019-implantacao-em-conteiner.md) | nova | Gateway em contêiner e preparação com um comando | Cap. 4 ou 5: visão de implantação |
+| [020](020-controle-de-nonce.md) | nova | Controle do *nonce* no gateway | — |
 
 A P-09 (latências da QP04) já estava decidida no próprio documento de requisitos.
 
@@ -30,5 +34,4 @@ A P-09 (latências da QP04) já estava decidida no próprio documento de requisi
 | P-07 | Linha de base da QP03 | M5 |
 | P-08 | Critério de "aceitável para uso clínico" (RNF4) | antes de rodar a QP04 |
 | P-10 | Ferramenta de carga na blockchain: o Caliper removeu o suporte ao Besu na versão 0.7.0. Opções: fixar a 0.6.0 (conector sem suporte) ou usar k6 com script próprio | M6 |
-| P-13 | Clientes do paciente e do médico (CLI ou página web, seção 4.1): não aparecem em nenhum marco | M4 |
 | P-14 | Marco do espelho `Consent` em FHIR (ADR 004) | M5 |
