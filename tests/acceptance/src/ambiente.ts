@@ -217,9 +217,11 @@ export async function conferirGateway() {
 /** Sem o validador, todos os casos falhariam pelo mesmo motivo: melhor parar antes, com a causa. */
 export async function conferirValidador() {
   try {
-    await errosDeConformidade({ resourceType: "Patient" });
+    // Uma Observation com códigos exige as terminologias; um recurso simples não provaria nada.
+    const exemplo = path.join(RAIZ, "infra/hapi/aquecimento.json");
+    await errosDeConformidade(JSON.parse(readFileSync(exemplo, "utf8")));
   } catch (erro) {
     const causa = erro instanceof Error ? (erro.cause ?? erro) : erro;
-    throw new Error(`o validador HAPI não consegue validar (${String(causa)}); rode npm run diagnostico`);
+    throw new Error(`o validador HAPI não consegue validar (${String(causa)}); rode npm run rede:subir para aquecê-lo ou npm run diagnostico`);
   }
 }

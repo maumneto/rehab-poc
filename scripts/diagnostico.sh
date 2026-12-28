@@ -26,13 +26,16 @@ coletar() {
       '{{.Name}} reinicios={{.RestartCount}} faltou_memoria={{.State.OOMKilled}} saida={{.State.ExitCode}} inicio={{.State.StartedAt}}' "$id"
   done
 
+  secao "Falta de memória no log do HAPI"
+  docker compose logs --no-color hapi-fhir 2>&1 | grep -iE 'OutOfMemory|heap space|GC overhead|Terminating due' | tail -5
+
   secao "Consumo"
   docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}'
 
-  secao "Validação de teste no HAPI (até 180 s)"
-  curl -sS -m 180 --cacert generated/tls/ca.crt -H 'content-type: application/fhir+json' \
+  secao "Validação de teste no HAPI (até 120 s)"
+  curl -sS -m 120 --cacert generated/tls/ca.crt -H 'content-type: application/fhir+json' \
     -w '\nHTTP %{http_code} em %{time_total} s\n' \
-    -d '{"resourceType":"Patient"}' 'https://127.0.0.1:8081/fhir/Patient/$validate' | tail -c 3000
+    -d @hapi/aquecimento.json 'https://127.0.0.1:8081/fhir/Observation/$validate' | tail -c 3000
 
   secao "Consumo depois da validação"
   docker stats --no-stream --format 'table {{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}\t{{.MemPerc}}'

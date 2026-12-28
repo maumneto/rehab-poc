@@ -10,6 +10,17 @@ elif [ ! -f generated/tls/ca.crt ]; then
   exit 1
 fi
 
+# Com pouca memória no Docker, reduz a dos validadores para sobrar para o HAPI. Só para
+# desenvolvimento: as medições da QP04 usam o valor padrão.
+memoria_mib=$(($(docker info --format '{{.MemTotal}}') / 1048576))
+if [ "$memoria_mib" -lt 6000 ] && [ -z "${BESU_HEAP:-}" ]; then
+  export BESU_HEAP=256m
+  echo "O Docker tem ${memoria_mib} MiB: usando ${BESU_HEAP} por validador Besu."
+  if [ "$memoria_mib" -lt 4800 ]; then
+    echo "Aviso: recomendo ao menos 5 GB para o Docker (Docker Desktop: Settings > Resources)."
+  fi
+fi
+
 docker compose up -d
 
 # Faz o Node confiar na autoridade local criada por gerar-rede.js.

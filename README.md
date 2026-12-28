@@ -18,7 +18,7 @@ Os 17 casos de aceitação (CT-01 a CT-17) são executados de ponta a ponta.
 
 ## Como executar
 
-Requisitos: Docker com Compose, Node.js 22 ou superior e `curl`.
+Requisitos: Docker com Compose, Node.js 22 ou superior e `curl`. Reserve ao menos 5 GB de memória para o Docker.
 
 ```bash
 bash scripts/check-env.sh        # confere as ferramentas
