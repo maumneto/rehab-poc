@@ -58,6 +58,7 @@ async function main() {
     trocas: partes.flatMap((p): Troca[] => p.trocas),
     conformidade: partes.flatMap((p): Conformidade[] => p.conformidade),
     esforco: medirEsforco(ambiente, conceitos),
+    comRehab: !semRehab,
     valido: !semRehab && quantidade === todos.length,
     ambiente: {
       data: new Date(inicio).toISOString(),

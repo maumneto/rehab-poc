@@ -99,3 +99,10 @@ O instrumento que lê os itens é separado dos mapeamentos, e um teste confirma 
 - **O número de regras não mede tempo de trabalho.** Conhecer o FHIR também tem um custo, que não é medido.
 
 ## Alterações
+
+29/12/2026, depois de um ensaio com três pacientes e antes da medição completa:
+
+- Regra 1 e tabela dos sistemas detalhadas: campos que só um sistema guarda e início do diagnóstico quando só o dia é conhecido.
+- Limites da métrica 2 declarados, depois de testar o validador com defeitos propositais. Ele barra situação, data, número e unidade inválidos e campos obrigatórios ausentes, mas:
+  - não conhece os códigos LOINC e SNOMED CT, e por isso **aceita um código inexistente** (só avisa);
+  - valida contra o padrão R4 base. O R4 também define um perfil de sinais vitais, que exige a categoria. **Os sinais vitais enviados por B não atendem a esse perfil**, porque B não guarda a categoria.

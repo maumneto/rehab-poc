@@ -18,4 +18,6 @@ O documento deixou aberta a linha de base da QP03, pede dois sistemas simulados 
 ## Consequências
 
 - Com dois sistemas, o FHIR exige mais mapeamentos (4 contra 2); com três, há empate (6 a 6). O Capítulo 5 deve apresentar o ganho pelo custo de acrescentar um sistema (2 contra 4), e não pelo total.
+- Contando regras, e não mapeamentos, o empate só viria com um quarto sistema: o FHIR exige mais regras por mapeamento.
+- A conformidade é medida contra o R4 base. Os limites do validador estão no protocolo e devem ser declarados no Capítulo 5.
 - Os mapeamentos dos dois lados têm o mesmo autor. É uma ameaça à validade a declarar no Capítulo 5.

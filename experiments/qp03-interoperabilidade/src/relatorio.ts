@@ -41,6 +41,8 @@ export interface Execucao {
   conformidade: Conformidade[];
   esforco: Etapa[];
   ambiente: Record<string, string | number>;
+  comRehab: boolean;
+  /** Com a REHAB e todos os pacientes. */
   valido: boolean;
 }
 
@@ -50,7 +52,7 @@ function agrupar<T>(itens: T[], chave: (item: T) => string): Map<string, number>
   return contagem;
 }
 
-export function resumir({ trocas, conformidade, esforco, ambiente, valido }: Execucao): string {
+export function resumir({ trocas, conformidade, esforco, ambiente, comRehab, valido }: Execucao): string {
   const de = (c: Configuracao) => trocas.filter((t) => t.configuracao === c);
   const geral = CONFIGURACOES.map((c) => {
     const lista = de(c);
@@ -116,7 +118,7 @@ ${topicos("Itens perdidos no caminho", perdidos)}
 ## 2. Conformidade com o FHIR R4
 
 ${
-  valido || conformidade.some((c) => c.erros?.length || c.recusa)
+  comRehab
     ? tabela(
         ["Origem", "Aprovados no envio", "Aprovados no recebimento"],
         SISTEMAS.map((s) => {
