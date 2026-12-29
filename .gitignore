@@ -190,3 +190,6 @@ __pycache__/
 .DS_Store
 .idea/
 .vscode/
+
+# Claude
+Claude outputs/*
