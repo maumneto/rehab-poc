@@ -19,7 +19,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { parseArgs } from "node:util";
-import { PASTA, SYNTHEA } from "./parametros.js";
+import { PASTA, SHA256_PADRAO, SYNTHEA } from "./parametros.js";
 import { selecionar } from "./selecao.js";
 
 async function sha256(arquivo) {
@@ -60,7 +60,9 @@ function executarSynthea(jar, destino, pacientes) {
     // Fuso e idioma fixos: sem isto, as datas e os números mudariam conforme a máquina.
     "-Xmx2g", "-Duser.timezone=UTC", "-Duser.language=en", "-Duser.country=US", "-Dfile.encoding=UTF-8",
     "-jar", jar,
-    "-s", SYNTHEA.semente, "-cs", SYNTHEA.semente, "-r", SYNTHEA.dataDeReferencia, "-p", pacientes,
+    "-s", SYNTHEA.semente, "-cs", SYNTHEA.semente, "-r", SYNTHEA.dataDeReferencia,
+    // Sem a data final, a simulação iria até o instante da execução e mudaria a cada dia.
+    "-e", SYNTHEA.dataDeReferencia, "-p", pacientes,
     `--exporter.baseDirectory=${destino}`,
     "--generate.only_alive_patients=true",
     // Nomes com acento impedem o Synthea de gravar o arquivo em alguns ambientes.
@@ -124,12 +126,16 @@ async function main() {
       recursosPorPaciente: values.recursos,
       pacientes: selecionados.length,
       totais,
-      // Igual em qualquer máquina com os mesmos parâmetros.
+      // Igual em qualquer máquina e data, com os mesmos parâmetros.
       sha256: createHash("sha256").update(dados).digest("hex"),
     };
     writeFileSync(path.join(PASTA, "manifesto.json"), `${JSON.stringify(manifesto, null, 2)}\n`);
     console.log(manifesto.totais);
     console.log(`Pronto: ${selecionados.length} pacientes em synthetic-data/output (sha256 ${manifesto.sha256.slice(0, 12)}).`);
+    const padrao = values.pacientes === "100" && values.recursos === "50";
+    if (padrao && !manifesto.sha256.startsWith(SHA256_PADRAO)) {
+      throw new Error(`os dados diferem dos de referência (esperado ${SHA256_PADRAO}); não os use nos experimentos`);
+    }
   } finally {
     rmSync(temporaria, { recursive: true, force: true });
   }
