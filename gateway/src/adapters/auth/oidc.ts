@@ -8,8 +8,10 @@ export class OidcAuth implements AuthPort {
   constructor(
     private readonly issuer: string,
     private readonly audience: string,
+    /** Endereço das chaves, quando o gateway alcança o provedor por outro nome (contêiner). */
+    jwksUrl = `${issuer}/protocol/openid-connect/certs`,
   ) {
-    this.jwks = createRemoteJWKSet(new URL(`${issuer}/protocol/openid-connect/certs`));
+    this.jwks = createRemoteJWKSet(new URL(jwksUrl));
   }
 
   async authenticate(token: string): Promise<string> {

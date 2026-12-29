@@ -1,0 +1,83 @@
+/* As cores são as dos atores na figura de sequência da tese (Capítulo 4). */
+:root {
+  --paciente: #34495e;
+  --medico: #23716a;
+  --cadeia: #9a5446;
+  --revogado: #b03427;
+  --papel: #ffffff;
+  --mesa: #e9eef2;
+  --linha: #c4ced8;
+  --texto: #22303d;
+  --suave: #536373;
+  --ator: var(--paciente);
+  font-family: Seravek, "Gill Sans Nova", Ubuntu, Calibri, "Source Sans Pro", "DejaVu Sans", sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--texto);
+  background: var(--mesa);
+}
+body.medico, body.cuidador, body.sistema { --ator: var(--medico); }
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, h2, p, ul, ol { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+
+#topo { background: var(--ator); color: #fff; }
+.faixa { max-width: 860px; margin: auto; padding: 14px 24px; display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: baseline; }
+.faixa strong { font-size: 1.25rem; }
+.faixa .quem { margin-left: auto; }
+.faixa code { font: inherit; user-select: all; opacity: 0.85; overflow-wrap: anywhere; }
+
+nav { max-width: 860px; margin: auto; padding: 0 24px; display: flex; flex-wrap: wrap; gap: 4px; }
+nav button { border: 0; border-radius: 8px 8px 0 0; padding: 10px 18px; background: transparent; color: #fff; }
+nav button[aria-current="page"] { background: var(--mesa); color: var(--texto); }
+
+main { max-width: 860px; margin: auto; padding: 32px 24px 96px; outline: none; }
+main > * + * { margin-top: 28px; }
+h1 { font-size: 1.7rem; line-height: 1.2; font-weight: 600; }
+h2 { font-size: 1.15rem; font-weight: 600; margin-bottom: 8px; }
+.explica { color: var(--suave); max-width: 62ch; margin-top: 8px; }
+
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--linha); border-radius: 8px; background: var(--papel); padding: 8px 16px; }
+button.principal { background: var(--ator); border-color: var(--ator); color: #fff; padding: 12px 22px; }
+button.perigo { color: var(--revogado); border-color: currentColor; }
+button:disabled { opacity: 0.6; cursor: progress; }
+#topo button.sair { background: transparent; border: 0; padding: 0; text-decoration: underline; color: inherit; }
+:focus-visible { outline: 3px solid #e0a030; outline-offset: 2px; }
+
+/* A concessão é uma frase que o paciente completa. */
+.frase { background: var(--papel); border-radius: 14px; padding: 28px; font-size: 1.45rem; line-height: 2.1; }
+.frase select, .frase input[type="date"] { border: 0; border-bottom: 2px solid var(--ator); background: var(--mesa); border-radius: 6px 6px 0 0; padding: 2px 8px; max-width: 100%; }
+.frase fieldset { display: inline; border: 0; padding: 0; margin: 0; }
+.frase legend { position: absolute; clip-path: inset(50%); }
+.opcao { display: inline-block; line-height: 1.5; margin-right: 6px; }
+.opcao input { position: absolute; opacity: 0; }
+.opcao span { display: inline-block; padding: 2px 12px; border-radius: 6px; border-bottom: 2px solid var(--linha); background: var(--mesa); cursor: pointer; }
+.opcao input:checked + span { background: var(--ator); border-color: var(--ator); color: #fff; }
+.opcao input:focus-visible + span { outline: 3px solid #e0a030; outline-offset: 2px; }
+.acao { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font-size: 1rem; line-height: 1.5; margin-top: 18px; }
+.acao p { color: var(--suave); }
+
+.lista > li { padding: 14px 0; border-top: 1px solid var(--linha); display: flex; flex-wrap: wrap; gap: 6px 20px; align-items: baseline; }
+.lista .principal-texto { flex: 1 1 24rem; min-width: 0; overflow-wrap: anywhere; }
+.lista .detalhe { display: block; color: var(--suave); font-size: 0.9rem; }
+.lista .valor { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.encerrada { color: var(--suave); }
+.negado { color: var(--revogado); }
+
+.busca { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.busca button { height: 48px; }
+.busca label { display: grid; gap: 4px; flex: 1 1 14rem; }
+.busca input, .busca select { height: 48px; padding: 9px 12px; border: 1px solid var(--linha); border-radius: 8px; background: var(--papel); width: 100%; }
+
+#aviso { position: fixed; inset: auto 16px 16px; max-width: 640px; margin: auto; padding: 14px 20px; border-radius: 10px; background: var(--texto); color: #fff; }
+#aviso:empty { display: none; }
+#aviso.erro { background: var(--revogado); }
+
+@media (max-width: 560px) {
+  :root { font-size: 16px; }
+  .frase { padding: 20px; font-size: 1.25rem; }
+  .faixa .quem { margin-left: 0; width: 100%; }
+}

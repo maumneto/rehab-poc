@@ -1,4 +1,4 @@
-// Contas custodiadas, lidas do arquivo criado por infra/scripts/gerar-rede.js.
+// Contas custodiadas, lidas dos arquivos criados por gerar-rede.js e por synthetic-data/src/contas.js.
 import type { Account, Role } from "../../domain.ts";
 import type { AccountPort } from "../../ports.ts";
 
@@ -9,27 +9,35 @@ export interface AccountsFile {
     sub?: string;
     papel?: string;
     referencia?: string;
+    nome?: string;
   };
 }
 
 export class FileAccounts implements AccountPort {
-  private readonly accounts: Account[];
+  private readonly subjects = new Map<string, Account>();
+  private readonly references = new Map<string, Account>();
+  private readonly addresses = new Map<string, Account>();
 
   constructor(file: AccountsFile) {
-    this.accounts = Object.values(file).flatMap(({ address, sub, papel, referencia }) =>
-      sub && papel && referencia
-        ? [{ address, subject: sub, role: papel as Role, reference: referencia }]
-        : [],
-    );
+    for (const { address, sub, papel, referencia, nome } of Object.values(file)) {
+      if (!sub || !papel || !referencia) continue; // contas de serviço não fazem login
+      const account = { address, subject: sub, role: papel as Role, reference: referencia, name: nome };
+      this.subjects.set(sub, account);
+      this.references.set(referencia, account);
+      this.addresses.set(address, account);
+    }
   }
 
   bySubject(subject: string) {
-    return this.accounts.find((account) => account.subject === subject);
+    return this.subjects.get(subject);
   }
   byReference(reference: string) {
-    return this.accounts.find((account) => account.reference === reference);
+    return this.references.get(reference);
   }
   byAddress(address: string) {
-    return this.accounts.find((account) => account.address === address);
+    return this.addresses.get(address);
+  }
+  byRole(role: Role) {
+    return [...this.subjects.values()].filter((account) => account.role === role);
   }
 }

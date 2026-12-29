@@ -31,9 +31,10 @@ export class AuditService {
   /** Eventos do próprio paciente (RF3). */
   async list(patient: Account, offset: number, limit: number) {
     const events = await this.ledger.listEvents(patient.address, offset, limit);
-    return events.map(({ requester, targetHash, action, decision, timestamp }) => ({
+    return events.map(({ requester, targetHash, resourceType, action, decision, timestamp }) => ({
       requester: this.accounts.byAddress(requester)?.reference ?? requester,
       target: targetHash,
+      resourceType,
       action,
       decision,
       timestamp: new Date(timestamp * 1000).toISOString(),

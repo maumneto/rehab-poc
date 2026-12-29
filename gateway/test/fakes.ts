@@ -68,6 +68,7 @@ export function setup() {
       bySubject: (subject) => accounts.find((a) => a.subject === subject),
       byReference: (reference) => accounts.find((a) => a.reference === reference),
       byAddress: (address) => accounts.find((a) => a.address === address),
+      byRole: (role) => accounts.filter((a) => a.role === role),
     },
     auth: {
       async authenticate(token) {
@@ -173,10 +174,10 @@ export function setup() {
         state.events
           .filter((e) => e.patient === patient)
           .slice(offset, offset + limit)
-          .map(({ target, ...e }) => ({ ...e, targetHash: JSON.stringify(target), timestamp: 1 })),
+          .map(({ target, ...e }) => ({ ...e, targetHash: JSON.stringify(target), resourceType: null, timestamp: 1 })),
       async ping() {},
     },
-  });
+  }, { webIssuer: "https://idp.example/realms/rehab" });
 
   async function call(user: UserName | null, method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown) {
     const response = await app.inject({

@@ -1,0 +1,64 @@
+% Visão de implantação da PoC da REHAB (RA-3). Requer: tikz com arrows.meta, xcolor e adjustbox.
+\begin{figure}[!ht]
+\centering
+\begin{adjustbox}{max width=\textwidth, center}
+\begin{tikzpicture}[
+  font=\small, >={Stealth[length=2.2mm]},
+  no/.style 2 args={draw=#1, fill=#1!12, rounded corners=2pt, line width=0.5pt, align=center,
+                    inner sep=2pt, #2},
+  rotulo/.style={font=\footnotesize, align=#1, inner sep=1.5pt},
+  fluxo/.style={->, line width=0.6pt, draw=black!70}
+]
+\definecolor{dactor}{HTML}{34495E}
+\definecolor{dapp}{HTML}{5B7DB1}
+\definecolor{dinter}{HTML}{2E8B82}
+\definecolor{dtrust}{HTML}{B1685B}
+\definecolor{dstore}{HTML}{8E7CC3}
+\definecolor{dside}{HTML}{C0392B}
+\definecolor{dgray}{HTML}{6B7785}
+\draw[draw=dactor, rounded corners=4pt, line width=0.7pt, fill=dactor!3] (-0.60,-1.75) rectangle (19.00,-14.60);
+\node[anchor=west, font=\footnotesize\bfseries, text=dactor!85!black] at (-0.45,-14.24) {Máquina Linux com Docker Engine; portas publicadas só em 127.0.0.1};
+\draw[draw=dgray, rounded corners=4pt, line width=0.7pt, dashed] (-0.20,-2.30) rectangle (18.60,-9.80);
+\node[anchor=west, font=\footnotesize\bfseries, text=dgray!85!black] at (-0.05,-2.66) {Rede app};
+\draw[draw=dtrust, rounded corners=4pt, line width=0.7pt, dashed] (-0.20,-10.20) rectangle (18.60,-13.40);
+\node[anchor=west, font=\footnotesize\bfseries, text=dtrust!85!black] at (-0.05,-13.04) {Rede besu-p2p (interna): consenso QBFT, N = 4, 7 ou 10};
+\draw[fluxo] (2.30,0.75) -- (2.30,-3.35);
+\node[rotulo=left, anchor=west] at (2.45,-0.10) {login (OIDC)\\HTTPS};
+\draw[fluxo] (4.90,1.30) -- (5.70,1.30) -- (5.70,-3.70) -- (7.10,-3.70);
+\node[rotulo=left, anchor=west] at (5.85,-0.10) {API e página web\\HTTPS};
+\draw[fluxo] (9.00,0.75) -- (9.00,-3.35);
+\node[rotulo=left, anchor=west] at (9.15,-0.10) {API FHIR\\HTTPS};
+\draw[fluxo] (7.10,-4.30) -- (4.20,-4.30);
+\node[rotulo=center, anchor=center] at (5.65,-4.85) {chaves públicas\\HTTPS};
+\draw[fluxo] (10.90,-4.00) -- (14.30,-4.00);
+\node[rotulo=center, anchor=center] at (12.60,-4.55) {chaves de conteúdo\\HTTPS};
+\draw[fluxo] (7.90,-4.65) -- (7.90,-7.20) -- (4.20,-7.20);
+\node[rotulo=center, anchor=center] at (5.95,-7.75) {validação\\HTTPS};
+\draw[fluxo] (10.10,-4.65) -- (10.10,-6.60) -- (14.30,-6.60);
+\node[rotulo=center, anchor=center] at (12.20,-7.15) {conteúdo cifrado\\HTTP};
+\draw[fluxo, <->] (16.00,-7.20) -- (16.00,-8.10);
+\node[rotulo=left, anchor=west] at (16.15,-7.65) {swarm\\privado};
+\draw[fluxo] (9.00,-4.65) -- (9.00,-10.70);
+\node[rotulo=left, anchor=west] at (9.15,-8.85) {transações e consultas\\JSON-RPC};
+\draw[fluxo, <->] (7.35,-11.30) -- (4.05,-11.30);
+\node[rotulo=center, anchor=center] at (5.70,-11.00) {QBFT};
+\draw[fluxo, <->] (10.65,-11.30) -- (14.35,-11.30);
+\node[rotulo=center, anchor=center] at (12.50,-11.00) {QBFT \dots};
+\node[no={dactor}{minimum width=5.0cm, minimum height=1.1cm}] (nav) at (2.40,1.30) {Navegador\\(paciente, médico, cuidador)};
+\node[no={dactor}{minimum width=4.4cm, minimum height=1.1cm}] (ext) at (9.00,1.30) {Sistema de eHealth\\externo};
+\node[no={dapp}{minimum width=3.8cm, minimum height=1.3cm}] (kc) at (2.30,-4.00) {\textbf{Keycloak}\\porta 8443};
+\node[no={dapp}{minimum width=3.8cm, minimum height=1.3cm}] (gw) at (9.00,-4.00) {\textbf{Gateway de API}\\porta 3000};
+\node[no={dside}{minimum width=3.4cm, minimum height=1.3cm}] (bao) at (16.00,-4.00) {\textbf{OpenBao}\\porta 18200};
+\node[no={dinter}{minimum width=3.8cm, minimum height=1.3cm}] (hapi) at (2.30,-7.20) {\textbf{HAPI FHIR}\\porta 8081};
+\node[no={dstore}{minimum width=3.4cm, minimum height=1.2cm}] (ip1) at (16.00,-6.60) {\textbf{Nó IPFS 1}\\porta 5001};
+\node[no={dstore}{minimum width=3.4cm, minimum height=1.2cm}] (ip2) at (16.00,-8.70) {\textbf{Nó IPFS 2}\\porta 5002};
+\node[no={dtrust}{minimum width=3.3cm, minimum height=1.2cm}] (v1) at (9.00,-11.30) {\textbf{Validador Besu 1}\\porta 8545};
+\node[no={dtrust}{minimum width=3.3cm, minimum height=1.2cm}] (v2) at (2.40,-11.30) {\textbf{Validador Besu 2}\\porta 8546};
+\node[no={dtrust}{minimum width=3.3cm, minimum height=1.2cm}] (vn) at (16.00,-11.30) {\textbf{Validador Besu N}\\porta 8544 + N};
+\node[rotulo=center] at (9.20,-12.40) {Contratos em todos os validadores: ConsentContract, AuditContract e ResourceRegistry};
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Visão de implantação da prova de conceito do REHAB.}
+\label{fig:rehab-deployment}
+\footnotesize Fonte: elaborada pelo autor (2027).
+\end{figure}

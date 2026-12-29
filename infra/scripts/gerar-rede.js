@@ -15,6 +15,7 @@ const { gerarCertificados } = require("./certificados.js");
 const INFRA = path.join(__dirname, "..");
 const BESU_IMAGE = "hyperledger/besu:26.12.1";
 const CHAIN_ID = 2027;
+const ORIGENS_WEB = ["https://127.0.0.1:3000", "https://localhost:3000"];
 const CONTAS_DE_SERVICO = ["implantador", "gateway"];
 // Usuários fictícios. O gateway guarda a conta blockchain de cada um (ADR 003).
 const USUARIOS = {
@@ -118,15 +119,21 @@ function novaConta() {
 
 function gerarContas() {
   const servicos = CONTAS_DE_SERVICO.map((nome) => [nome, novaConta()]);
-  const usuarios = Object.entries(USUARIOS).map(([nome, { papel, referencia }]) => [
-    nome,
-    { ...novaConta(), sub: randomUUID(), papel, referencia, senha: novaSenha() },
+  const usuarios = Object.entries(USUARIOS).map(([usuario, { papel, referencia, nome }]) => [
+    usuario,
+    { ...novaConta(), sub: randomUUID(), papel, referencia, nome: nome.join(" "), senha: novaSenha() },
   ]);
   return Object.fromEntries([...servicos, ...usuarios]);
 }
 
 /** Realm importado pelo Keycloak ao iniciar. O "sub" de cada usuário é o id definido aqui. */
 function realm(contas) {
+  const audiencia = {
+    name: "audiencia-gateway",
+    protocol: "openid-connect",
+    protocolMapper: "oidc-audience-mapper",
+    config: { "included.custom.audience": "rehab-gateway", "access.token.claim": "true" },
+  };
   return {
     realm: "rehab",
     enabled: true,
@@ -140,14 +147,22 @@ function realm(contas) {
         standardFlowEnabled: false,
         // Login por usuário e senha, para uso nos testes automatizados.
         directAccessGrantsEnabled: true,
-        protocolMappers: [
-          {
-            name: "audiencia-gateway",
-            protocol: "openid-connect",
-            protocolMapper: "oidc-audience-mapper",
-            config: { "included.custom.audience": "rehab-gateway", "access.token.claim": "true" },
-          },
-        ],
+        protocolMappers: [audiencia],
+      },
+      {
+        // Página web servida pelo gateway: código de autorização com PKCE.
+        clientId: "rehab-web",
+        enabled: true,
+        publicClient: true,
+        standardFlowEnabled: true,
+        directAccessGrantsEnabled: false,
+        redirectUris: ORIGENS_WEB.map((origem) => `${origem}/app/`),
+        webOrigins: ORIGENS_WEB,
+        attributes: {
+          "pkce.code.challenge.method": "S256",
+          "post.logout.redirect.uris": ORIGENS_WEB.map((origem) => `${origem}/app/`).join("##"),
+        },
+        protocolMappers: [audiencia],
       },
     ],
     users: Object.entries(USUARIOS).map(([username, { papel, nome }]) => ({

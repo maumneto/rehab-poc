@@ -2,6 +2,7 @@
 # Reúne em logs/diagnostico.txt o estado dos contêineres e a resposta do validador HAPI.
 # Não inclui senhas nem chaves. A pasta logs/ está fora do Git.
 set -uo pipefail
+export COMPOSE_PROFILES=completo
 cd "$(dirname "$0")/.."
 mkdir -p logs
 saida="$PWD/logs/diagnostico.txt"

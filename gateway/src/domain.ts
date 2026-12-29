@@ -12,6 +12,7 @@ export interface Account {
   reference: string; // referência FHIR, ex.: "Practitioner/medico-a"
   address: string;
   role: Role;
+  name?: string;
 }
 
 export interface FhirResource {
@@ -65,6 +66,8 @@ export interface AuditEntry {
 
 export interface AuditRecord extends Omit<AuditEntry, "target"> {
   targetHash: string;
+  /** Tipo do recurso acessado; null para políticas e buscas negadas. */
+  resourceType: string | null;
   timestamp: number;
 }
 

@@ -9,7 +9,7 @@ const { env } = process;
 export const RAIZ = path.join(import.meta.dirname, "../../..");
 const GATEWAY = env.GATEWAY_URL ?? "https://127.0.0.1:3000";
 const EMISSOR = env.OIDC_ISSUER ?? "https://127.0.0.1:8443/realms/rehab";
-const COFRE = env.OPENBAO_URL ?? "https://127.0.0.1:8200";
+const COFRE = env.OPENBAO_URL ?? "https://127.0.0.1:18200";
 // Os dois nós IPFS: um conteúdo eliminado não pode sobrar em nenhum.
 const NOS_IPFS = (env.IPFS_API_URLS ?? "http://127.0.0.1:5001,http://127.0.0.1:5002").split(",");
 const VALIDADOR = env.FHIR_VALIDATOR_URL ?? "https://127.0.0.1:8081/fhir";

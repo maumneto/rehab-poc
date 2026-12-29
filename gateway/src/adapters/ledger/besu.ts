@@ -17,6 +17,7 @@ import {
   type Decision,
 } from "../../domain.ts";
 import type { LedgerPort } from "../../ports.ts";
+import { NonceQueue } from "./nonces.ts";
 
 const CONSENT_ABI = [
   "event ConsentGranted(bytes32 indexed policyId, address indexed patient, address indexed grantee)",
@@ -84,8 +85,8 @@ export class BesuLedger implements LedgerPort {
   private readonly registry: Contract;
   private readonly gateway: Wallet;
   private readonly users: Map<string, Wallet>;
-  // Última transação enviada por conta: os envios de uma mesma conta são enfileirados.
-  private readonly queues = new Map<string, Promise<unknown>>();
+  private readonly types = new Map<string, string>();
+  private readonly nonces: NonceQueue;
 
   constructor(options: BesuOptions) {
     this.provider = new JsonRpcProvider(options.url, options.chainId, {
@@ -94,6 +95,7 @@ export class BesuLedger implements LedgerPort {
       cacheTimeout: -1,
       pollingInterval: 100,
     });
+    this.nonces = new NonceQueue((address) => this.provider.getTransactionCount(address, "pending"));
     const { ConsentContract, AuditContract, ResourceRegistry } = options.contracts;
     this.consent = new Contract(ConsentContract, CONSENT_ABI, this.provider);
     this.audit = new Contract(AuditContract, AUDIT_ABI, this.provider);
@@ -195,14 +197,15 @@ export class BesuLedger implements LedgerPort {
 
   async listEvents(patient: string, offset: number, limit: number) {
     const events = await this.call(this.audit, "getEvents", [patient, offset, limit]);
-    return [...events].map((event) => ({
+    return Promise.all([...events].map(async (event) => ({
       requester: event.requester as string,
       patient: event.patient as string,
       targetHash: event.resourceId as string,
+      resourceType: await this.typeOf(event.resourceId),
       action: ACTIONS[Number(event.action)]!,
       decision: DECISIONS[Number(event.decision)]!,
       timestamp: Number(event.timestamp),
-    }));
+    })));
   }
 
   /** Confirma que o nó responde e que os contratos existem na rede. */
@@ -222,6 +225,16 @@ export class BesuLedger implements LedgerPort {
 
   close() {
     this.provider.destroy();
+  }
+
+  /** O tipo de um recurso registrado não muda, então pode ser guardado. */
+  private async typeOf(id: string): Promise<string | null> {
+    if (id === ZeroHash) return null;
+    const known = this.types.get(id);
+    if (known) return known;
+    const type = (await this.record(id))?.resourceType ?? null;
+    if (type) this.types.set(id, type);
+    return type;
   }
 
   private async record(id: string) {
@@ -264,27 +277,25 @@ export class BesuLedger implements LedgerPort {
     try {
       // Reverte aqui, sem gastar um bloco, se o contrato recusar a operação.
       const gas = await fn.estimateGas(...args);
-      const transaction = await this.enqueue(signer.address, async () =>
+      const transaction = await this.nonces.send(signer.address, (nonce) =>
         fn.send(...args, {
-          nonce: await this.provider.getTransactionCount(signer.address, "pending"),
+          nonce,
           // Folga para o caso de outra transação mudar o estado entre a estimativa e a execução.
           gasLimit: gas * 2n,
           gasPrice: 0n,
           type: 0,
         }),
       );
-      const receipt = await transaction.wait(1, 30_000);
-      return receipt!;
+      try {
+        const receipt = await transaction.wait(1, 30_000);
+        return receipt!;
+      } catch (error) {
+        this.nonces.forget(signer.address);
+        throw error;
+      }
     } catch (error) {
       throw translate(contract, error);
     }
-  }
-
-  private enqueue<T>(address: string, task: () => Promise<T>): Promise<T> {
-    const previous = this.queues.get(address) ?? Promise.resolve();
-    const current = previous.then(task, task);
-    this.queues.set(address, current);
-    return current;
   }
 }
 

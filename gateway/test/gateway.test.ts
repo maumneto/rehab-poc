@@ -355,6 +355,41 @@ describe("auditoria (RF3)", () => {
   });
 });
 
+describe("diretório", () => {
+  it("lista quem pode receber acesso, só para usuários autenticados", async () => {
+    const { app, call } = setup();
+    assert.equal((await app.inject("/fhir/Practitioner")).statusCode, 401);
+    const { body } = await call("paciente", "GET", "/fhir/Practitioner");
+    assert.deepEqual(
+      body.entry.map((e: { resource: { id: string } }) => e.resource.id),
+      ["medico-a", "medico-b"],
+    );
+    assert.equal((await call("paciente", "GET", "/fhir/Practitioner/medico-a")).status, 200);
+    assert.equal((await call("paciente", "GET", "/fhir/Practitioner/x")).status, 404);
+  });
+
+  it("não aceita escrita nem serve pacientes", async () => {
+    const { call } = setup();
+    const body = { resourceType: "Practitioner" };
+    assert.equal((await call("paciente", "POST", "/fhir/Practitioner", body)).status, 404);
+    assert.equal((await call("medicoA", "GET", "/fhir/Patient")).status, 400);
+    assert.equal((await call("medicoA", "GET", "/me")).body.role, "medico");
+  });
+});
+
+describe("página web", () => {
+  it("é servida sem login, com política de segurança que só libera o gateway e o provedor", async () => {
+    const { app } = setup();
+    const page = await app.inject("/app/");
+    assert.equal(page.statusCode, 200);
+    const policy = String(page.headers["content-security-policy"]);
+    assert.match(policy, /default-src 'none'/);
+    assert.match(policy, /connect-src 'self' https:\/\/idp\.example;/);
+    assert.equal((await app.inject("/")).headers.location, "/app/");
+    assert.equal((await app.inject("/app/config.json")).json().clientId, "rehab-web");
+  });
+});
+
 describe("operação", () => {
   it("expõe saúde e métricas sem autenticação", async () => {
     const { app } = setup();

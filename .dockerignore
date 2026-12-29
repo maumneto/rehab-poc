@@ -1,0 +1,7 @@
+# Só entra na imagem o que o gateway usa. Chaves, senhas e dados gerados ficam sempre de fora.
+*
+!package.json
+!package-lock.json
+!gateway/package.json
+!gateway/src
+!gateway/web
