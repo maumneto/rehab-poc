@@ -1,5 +1,8 @@
 import path from "node:path";
 
+/** SHA-256 dos dados com os valores padrão (100 pacientes, 50 recursos cada), em qualquer máquina e data. */
+export const SHA256_PADRAO = "ba9c28940ce7";
+
 /** Versão, semente e parâmetros do Synthea, fixos para que todos gerem os mesmos pacientes. */
 export const SYNTHEA = {
   versao: "4.0.0",
