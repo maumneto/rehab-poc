@@ -182,6 +182,9 @@ tests/acceptance/relatorios/
 # Dados sintéticos: versiona-se apenas o script de geração (requisitos, seção 11)
 synthetic-data/output/
 
+# Resultados dos experimentos, gerados a cada execução. O resultado oficial é guardado à parte.
+experiments/*/resultados/
+
 # Python (Slither, scripts de análise)
 .venv/
 __pycache__/

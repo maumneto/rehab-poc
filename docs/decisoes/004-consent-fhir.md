@@ -11,3 +11,4 @@ As políticas são expostas também como recurso FHIR `Consent`, apenas para lei
 
 - O `Consent` é montado a partir do contrato a cada leitura; não é gravado em outro lugar.
 - Criar ou alterar uma política só é possível por `/consents`.
+- Implementado no M5 em `GET /fhir/Consent` e `GET /fhir/Consent/{id}`. Só o próprio paciente vê as suas políticas, e o prazo aparece em `provision.period`.

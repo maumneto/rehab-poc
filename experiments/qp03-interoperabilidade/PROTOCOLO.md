@@ -29,7 +29,7 @@ Os três têm em comum só o identificador do paciente. A identificação do pac
 
 ### O que cada sistema guarda
 
-✔ guarda; ◐ guarda com menos precisão; vazio: não tem o campo.
+✔ guarda; ◐ guarda com outra precisão; vazio: não tem o campo.
 
 | Item | A | B | C |
 |---|:-:|:-:|:-:|
@@ -45,7 +45,7 @@ Os três têm em comum só o identificador do paciente. A identificação do pac
 | Exame: categoria | ✔ | | ✔ |
 | Exame: liberação | ◐ segundos | | ✔ |
 | **Diagnóstico:** identificador, paciente, atendimento, situação, código, descrição | ✔ | ✔ | ✔ |
-| Diagnóstico: início | ✔ | ✔ | ◐ só o dia |
+| Diagnóstico: início | ✔ | ◐ sempre com hora (00:00 UTC se só o dia é conhecido) | ◐ só o dia |
 | Diagnóstico: fim | ✔ | ✔ | |
 | Diagnóstico: confirmação | | ✔ | |
 | Diagnóstico: registro | ✔ | | |
@@ -60,7 +60,7 @@ Ficam de fora os itens que o Synthea cria só para simular um paciente dos Estad
 
 Valem para as duas configurações:
 
-1. Todo item que existe na origem e no destino deve ser mapeado.
+1. Todo item que existe na origem e no destino deve ser mapeado. O adaptador FHIR cobre tudo o que o seu sistema guarda, mesmo o que nenhum dos outros dois tem hoje (estado civil, idioma, confirmação e registro do diagnóstico), porque é escrito sem saber quem vai receber. Isso aumenta a contagem do lado do FHIR.
 2. Nenhum mapeamento inventa informação. O único caso permitido é um campo que o formato de destino obriga a preencher, e ele é contado como **acrescentado**.
 3. Os adaptadores FHIR usam só elementos do padrão R4, sem extensões.
 4. Uma regra preenche um campo de destino. A mesma máquina aplica e conta as regras dos dois lados.
@@ -74,7 +74,7 @@ Valem para as duas configurações:
 |---|---|
 | Preservado | chegou igual |
 | Sem campo no destino | o destino não tem onde guardar; nenhum formato de troca evitaria |
-| Precisão reduzida | o destino guarda com menos precisão; idem |
+| Precisão diferente | o destino guarda com outra precisão; idem |
 | **Perdido no caminho** | o destino poderia guardar, mas o item não chegou ou chegou diferente |
 
 São relatadas duas proporções de registros: **sem nenhuma perda** e **sem perda no caminho**. Só a segunda depende do formato de troca.

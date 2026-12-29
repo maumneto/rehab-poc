@@ -1,5 +1,6 @@
-// Cria, para cada paciente sintético, uma conta na blockchain e um usuário no Keycloak. Pode ser
-// repetido: quem já tem conta a mantém. O gateway lê as contas ao iniciar.
+// Cria uma conta na blockchain e um usuário no Keycloak para cada paciente sintético e para os três
+// sistemas do experimento de interoperabilidade (QP03). Pode ser repetido: quem já tem conta a
+// mantém. O gateway lê as contas ao iniciar.
 import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -19,34 +20,46 @@ function nomeDe({ name }) {
 
 async function main() {
   const contas = existsSync(ARQUIVO_PACIENTES) ? JSON.parse(readFileSync(ARQUIVO_PACIENTES, "utf8")) : {};
-  const usuarios = [];
-  for (const { paciente } of lerSelecoes()) {
-    const { given, family } = nomeDe(paciente);
-    if (!contas[paciente.id]) {
+  const usuarios = [
+    ...lerSelecoes().map(({ paciente }) => ({
+      usuario: paciente.id,
+      papel: "paciente",
+      referencia: `Patient/${paciente.id}`,
+      ...nomeDe(paciente),
+    })),
+    ...["a", "b", "c"].map((letra) => ({
+      usuario: `qp03-sistema-${letra}`,
+      papel: "sistema",
+      referencia: `Device/qp03-sistema-${letra}`,
+      given: "Sistema",
+      family: letra.toUpperCase(),
+    })),
+  ].map(({ usuario, papel, referencia, given, family }) => {
+    if (!contas[usuario]) {
       const { address, privateKey } = Wallet.createRandom();
-      contas[paciente.id] = {
+      contas[usuario] = {
         address,
         privateKey,
         sub: randomUUID(),
-        papel: "paciente",
-        referencia: `Patient/${paciente.id}`,
+        papel,
+        referencia,
         nome: `${given} ${family}`,
         senha: randomBytes(18).toString("base64url"),
       };
     }
-    const { sub, senha } = contas[paciente.id];
-    usuarios.push({
+    const { sub, senha } = contas[usuario];
+    return {
       id: sub,
-      username: paciente.id,
+      username: usuario,
       firstName: given,
       lastName: family,
-      email: `${paciente.id}@example.org`,
+      email: `${usuario}@example.org`,
       emailVerified: true,
       enabled: true,
       credentials: [{ type: "password", value: senha, temporary: false }],
-      realmRoles: ["paciente"],
-    });
-  }
+      realmRoles: [papel],
+    };
+  });
   // Grava antes de importar: se a importação falhar, repetir o comando reaproveita as mesmas contas.
   writeFileSync(ARQUIVO_PACIENTES, `${JSON.stringify(contas, null, 2)}\n`);
 
@@ -58,7 +71,7 @@ async function main() {
   });
   if (!resposta.ok) throw new Error(`importação no Keycloak: HTTP ${resposta.status} ${await resposta.text()}`);
   const { added, skipped } = await resposta.json();
-  console.log(`Contas de pacientes: ${added} criadas, ${skipped} já existiam.`);
+  console.log(`Contas de pacientes e sistemas: ${added} criadas, ${skipped} já existiam.`);
 }
 
 main().catch((erro) => {

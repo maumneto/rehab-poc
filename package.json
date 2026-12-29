@@ -12,7 +12,8 @@
     "infra",
     "gateway",
     "tests/acceptance",
-    "synthetic-data"
+    "synthetic-data",
+    "experiments/qp03-interoperabilidade"
   ],
   "scripts": {
     "poc:subir": "bash infra/scripts/bootstrap.sh",
@@ -29,6 +30,7 @@
     "dados:gerar": "npm run gerar -w synthetic-data --",
     "dados:contas": "npm run contas -w synthetic-data",
     "dados:carregar": "npm run carregar -w synthetic-data --",
-    "dados:conferir": "npm run conferir -w synthetic-data"
+    "dados:conferir": "npm run conferir -w synthetic-data",
+    "qp03": "npm start -w experiments/qp03-interoperabilidade --"
   }
 }

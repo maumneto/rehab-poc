@@ -1,0 +1,84 @@
+// Uso: npm run qp03 -- [--pacientes 100] [--sem-rede]
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { parseArgs } from "node:util";
+import { TIPOS, extrairFatos } from "./fatos.ts";
+import { medirEsforco, preparar, trocarProntuario, type Conformidade, type Troca } from "./medir.ts";
+import { Rehab, emParalelo, semRede } from "./rehab.ts";
+import { gravar, resumir } from "./relatorio.ts";
+
+const RAIZ = path.join(import.meta.dirname, "../../..");
+const RESULTADOS = path.join(import.meta.dirname, "../resultados");
+
+const git = (...argumentos: string[]) => {
+  try {
+    return execFileSync("git", argumentos, { cwd: RAIZ, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return "?";
+  }
+};
+
+async function main() {
+  const { values } = parseArgs({
+    options: { pacientes: { type: "string" }, "sem-rede": { type: "boolean", default: false } },
+  });
+  const arquivo = path.join(RAIZ, "synthetic-data/output/pacientes.ndjson");
+  if (!existsSync(arquivo)) throw new Error("não há dados sintéticos; rode antes: npm run dados:gerar");
+  const conteudo = readFileSync(arquivo);
+  const todos = conteudo.toString("utf8").trimEnd().split("\n").map((linha) => extrairFatos(JSON.parse(linha)));
+  const quantidade = values.pacientes === undefined ? todos.length : Number(values.pacientes);
+  if (!Number.isInteger(quantidade) || quantidade < 1 || quantidade > todos.length) {
+    throw new Error(`--pacientes deve ser um inteiro de 1 a ${todos.length}`);
+  }
+  const prontuarios = todos.slice(0, quantidade);
+  const semRehab = values["sem-rede"];
+
+  // Os catálogos vêm de todos os dados, para o esforço não depender da amostra.
+  const { ambiente, conceitos } = preparar(todos);
+  const rehab = semRehab ? null : new Rehab();
+  await rehab?.conferir(prontuarios.map((p) => p.paciente.id));
+
+  const registros = prontuarios.reduce((n, p) => n + TIPOS.reduce((m, t) => m + (t === "paciente" ? 1 : p[t].length), 0), 0);
+  console.log(`${prontuarios.length} pacientes, ${registros} registros, 6 direções, 2 configurações${semRehab ? " (sem a REHAB)" : ""}.`);
+
+  const inicio = Date.now();
+  let prontos = 0;
+  const partes = await emParalelo(prontuarios, 8, async (prontuario) => {
+    const trocar = () => trocarProntuario(ambiente, rehab ?? semRede, prontuario);
+    const parte = await (rehab ? rehab.comConsentimento(prontuario.paciente.id, trocar) : trocar());
+    prontos++;
+    if (rehab) console.log(`  ${prontos} de ${prontuarios.length} pacientes (${Math.round((Date.now() - inicio) / 1000)} s)`);
+    return parte;
+  });
+
+  const execucao = {
+    trocas: partes.flatMap((p): Troca[] => p.trocas),
+    conformidade: partes.flatMap((p): Conformidade[] => p.conformidade),
+    esforco: medirEsforco(ambiente, conceitos),
+    valido: !semRehab && quantidade === todos.length,
+    ambiente: {
+      data: new Date(inicio).toISOString(),
+      duração: `${Math.round((Date.now() - inicio) / 1000)} s`,
+      transporte: semRehab ? "em memória, sem a REHAB" : "REHAB em execução",
+      pacientes: prontuarios.length,
+      registros,
+      "conceitos clínicos distintos": conceitos,
+      "sha256 dos dados": createHash("sha256").update(conteudo).digest("hex").slice(0, 12),
+      commit: git("rev-parse", "--short", "HEAD") + (git("status", "--porcelain") ? " (com alterações locais)" : ""),
+      máquina: `${os.type()} ${os.release()} (${os.arch()})`,
+      cpu: `${os.cpus()[0]?.model.trim()}, ${os.cpus().length} núcleos lógicos`,
+      node: process.version,
+    },
+  };
+  const pasta = path.join(RESULTADOS, new Date(inicio).toISOString().slice(0, 19).replaceAll(":", "-"));
+  gravar(pasta, execucao);
+  console.log(`\n${resumir(execucao)}\nArquivos em ${path.relative(RAIZ, pasta)}`);
+}
+
+main().catch((erro) => {
+  console.error(`Erro: ${erro.message}${erro.cause ? ` (${erro.cause.message ?? erro.cause})` : ""}`);
+  process.exit(1);
+});
