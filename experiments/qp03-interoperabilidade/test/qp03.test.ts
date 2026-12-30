@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
+import { appendFileSync, mkdtempSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { SISTEMAS } from "../src/codigos.ts";
 import type { Conceito, Prontuario } from "../src/fatos.ts";
 import { medirEsforco, preparar, trocarProntuario, type Troca } from "../src/medir.ts";
+import { abrirParcial } from "../src/parcial.ts";
 import type { Regra } from "../src/regras.ts";
 import { semRede, type Transporte } from "../src/rehab.ts";
 import { deDataHora, paraDataHora } from "../src/sistemas/a.ts";
@@ -135,6 +139,19 @@ describe("instrumento de medida", () => {
     assert.ok(perdidos.includes("FHIR A-B atendimento.identificador"));
     assert.ok(perdidos.every((c) => c.startsWith("FHIR")));
     assert.equal(conformidade.filter((c) => c.recusa).length, 3);
+  });
+});
+
+describe("medição interrompida", () => {
+  it("continua de onde parou, mas não mistura condições diferentes", () => {
+    const arquivo = path.join(mkdtempSync(path.join(os.tmpdir(), "qp03-")), "parcial.ndjson");
+    abrirParcial<number>(arquivo, "x").anotar("p1", 1);
+    appendFileSync(arquivo, '["p2",'); // interrompida no meio da gravação
+    const retomada = abrirParcial<number>(arquivo, "x");
+    assert.deepEqual([...retomada.prontos], [["p1", 1]]);
+    retomada.anotar("p2", 2);
+    assert.equal(abrirParcial<number>(arquivo, "x").prontos.size, 2);
+    assert.equal(abrirParcial<number>(arquivo, "outro código").prontos.size, 0);
   });
 });
 

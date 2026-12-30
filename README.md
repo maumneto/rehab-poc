@@ -118,7 +118,7 @@ npm run qp03 -- --pacientes 3    # ensaio
 npm run qp03                     # medição completa, com os 100 pacientes
 ```
 
-Os resultados (CSV e `resumo.md`) ficam em `experiments/qp03-interoperabilidade/resultados/`. As definições estão no [protocolo](experiments/qp03-interoperabilidade/PROTOCOLO.md). `--sem-rede` confere só os mapeamentos, sem os serviços.
+Os resultados (CSV e `resumo.md`) ficam em `experiments/qp03-interoperabilidade/resultados/`. As definições estão no [protocolo](experiments/qp03-interoperabilidade/PROTOCOLO.md). Se a medição for interrompida, repita o comando: ela continua de onde parou. `--sem-rede` confere só os mapeamentos, sem os serviços.
 
 ## Estrutura
 

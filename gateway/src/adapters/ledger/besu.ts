@@ -5,7 +5,7 @@ import {
   ZeroHash,
   id as keccakId,
   isCallException,
-  type ContractTransactionReceipt,
+  type TransactionReceipt,
 } from "ethers";
 import {
   AppError,
@@ -76,6 +76,8 @@ export interface BesuOptions {
   gatewayKey: string;
   /** Chaves das contas custodiadas, por endereço. */
   userKeys: Map<string, string>;
+  /** Quanto esperar pela inclusão de uma transação. */
+  receiptTimeoutMs?: number;
 }
 
 export class BesuLedger implements LedgerPort {
@@ -88,7 +90,10 @@ export class BesuLedger implements LedgerPort {
   private readonly types = new Map<string, string>();
   private readonly nonces: NonceQueue;
 
+  private readonly receiptTimeoutMs: number;
+
   constructor(options: BesuOptions) {
+    this.receiptTimeoutMs = options.receiptTimeoutMs ?? 30_000;
     this.provider = new JsonRpcProvider(options.url, options.chainId, {
       staticNetwork: true,
       // Desliga o cache do ethers: toda decisão de acesso precisa vir do contrato (DA5).
@@ -266,13 +271,46 @@ export class BesuLedger implements LedgerPort {
     }
   }
 
+  /**
+   * Espera o recibo de uma transação já enviada. Substitui o wait() do ethers 6, que consulta o nó sem
+   * tratar o erro: se o nó caísse nessa hora, a rejeição solta encerrava o gateway. Uma falha de rede
+   * não desiste antes do prazo, porque a transação pode ter sido incluída.
+   */
+  private async receiptOf(hash: string): Promise<TransactionReceipt> {
+    const deadline = Date.now() + this.receiptTimeoutMs;
+    for (;;) {
+      let failure: unknown;
+      const receipt = await this.provider.getTransactionReceipt(hash).catch((error: unknown) => {
+        failure = error;
+        return null;
+      });
+      if (receipt?.status === 0) throw new Error(`transação revertida: ${hash}`);
+      if (receipt) return receipt;
+      if (Date.now() >= deadline) throw new Error(`sem recibo no prazo: ${hash}`, { cause: failure });
+      await this.nextBlock();
+    }
+  }
+
+  /** O próximo bloco ou, se o nó não responde, um segundo. */
+  private nextBlock(): Promise<void> {
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        void this.provider.off("block", done);
+        resolve();
+      };
+      const timer = setTimeout(done, 1000);
+      void this.provider.once("block", done);
+    });
+  }
+
   /** Envia uma transação e espera a finalidade, que no QBFT ocorre com a inclusão no bloco. */
   private async send(
     signer: Wallet,
     contract: Contract,
     method: string,
     args: unknown[],
-  ): Promise<ContractTransactionReceipt> {
+  ): Promise<TransactionReceipt> {
     const fn = (contract.connect(signer) as Contract).getFunction(method);
     try {
       // Reverte aqui, sem gastar um bloco, se o contrato recusar a operação.
@@ -287,8 +325,7 @@ export class BesuLedger implements LedgerPort {
         }),
       );
       try {
-        const receipt = await transaction.wait(1, 30_000);
-        return receipt!;
+        return await this.receiptOf(transaction.hash);
       } catch (error) {
         this.nonces.forget(signer.address);
         throw error;
@@ -299,7 +336,7 @@ export class BesuLedger implements LedgerPort {
   }
 }
 
-function summary(receipt: ContractTransactionReceipt) {
+function summary(receipt: TransactionReceipt) {
   return { txHash: receipt.hash, blockNumber: receipt.blockNumber };
 }
 

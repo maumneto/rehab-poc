@@ -148,9 +148,16 @@ export class Rehab implements Transporte {
         });
         politicas.push((await this.exigir(201, pedido, "concessão")).policyId);
       }
-      return await tarefa();
-    } finally {
-      for (const id of politicas) await this.chamar(paciente, "DELETE", `/consents/${id}`);
+      const resultado = await tarefa();
+      for (const id of politicas) {
+        const { status } = await this.chamar(paciente, "DELETE", `/consents/${id}`);
+        // 409: já revogada por uma tentativa anterior, cuja resposta se perdeu.
+        if (status !== 200 && status !== 409) throw new Error(`revogação: HTTP ${status}`);
+      }
+      return resultado;
+    } catch (erro) {
+      // Não tenta revogar: a causa costuma ser um serviço fora do ar, e as políticas vencem em um dia.
+      throw new Error(`paciente ${paciente}`, { cause: erro });
     }
   }
 
