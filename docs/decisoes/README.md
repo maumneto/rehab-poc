@@ -25,6 +25,7 @@ Uma decisão por arquivo. O documento de requisitos fica como foi escrito; quand
 | [019](019-implantacao-em-conteiner.md) | nova | Gateway em contêiner e preparação com um comando | Cap. 4 ou 5: visão de implantação |
 | [020](020-controle-de-nonce.md) | nova | Controle do *nonce* no gateway | — |
 | [021](021-experimento-de-interoperabilidade.md) | P-07 | QP03: três sistemas, JSON proprietário como linha de base | Cap. 5: descrever a linha de base e apresentar o ganho por sistema acrescentado |
+| [022](022-limites-de-memoria.md) | nova | Limites de memória e formato Forest no Besu | Cap. 5: declarar limites e formato na QP04 |
 
 A P-09 (latências da QP04) já estava decidida no próprio documento de requisitos.
 

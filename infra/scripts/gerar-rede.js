@@ -74,7 +74,7 @@ function compose(total) {
     volumes[nome] = {};
     services[nome] = {
       image: BESU_IMAGE,
-      environment: { BESU_OPTS: "-Xmx${BESU_HEAP:-512m}" },
+      environment: { BESU_OPTS: "-Xmx${BESU_HEAP:-256m}", MALLOC_ARENA_MAX: "2" },
       command: [
         "--data-path=/opt/besu/data",
         "--genesis-file=/config/genesis.json",
@@ -84,6 +84,9 @@ function compose(total) {
         "--nat-method=NONE",
         `--p2p-host=${ipDoValidador(i)}`,
         "--sync-mode=FULL",
+        // O formato padrão, Bonsai, mantém caches do estado que passam de 1 GB por nó (ADR 022).
+        "--data-storage-format=FOREST",
+        "--Xplugin-rocksdb-cache-capacity=33554432",
         "--min-gas-price=0",
         "--rpc-http-enabled",
         "--rpc-http-host=0.0.0.0",
@@ -104,7 +107,9 @@ function compose(total) {
         timeout: "3s",
         retries: 24,
       },
-      restart: "unless-stopped",
+      mem_limit: "800m",
+      memswap_limit: "800m",
+      restart: "on-failure:5",
     };
   }
   return { services, volumes };

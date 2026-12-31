@@ -1,5 +1,5 @@
 // Uso: npm run qp03 -- [--pacientes 100] [--sem-rede]
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import os from "node:os";
@@ -49,6 +49,13 @@ async function main() {
   // Os catálogos vêm de todos os dados, para o esforço não depender da amostra.
   const { ambiente, conceitos } = preparar(todos);
   const rehab = semRehab ? null : new Rehab();
+  if (rehab) {
+    // Encerra com a explicação se a máquina não tiver memória para a medição.
+    const { status } = spawnSync("node", [path.join(RAIZ, "infra/scripts/verificar-memoria.js"), "--folga", "1536"], {
+      stdio: "inherit",
+    });
+    if (status !== 0) process.exit(1);
+  }
   await rehab?.conferir(prontuarios.map((p) => p.paciente.id));
 
   const registros = prontuarios.reduce((n, p) => n + TIPOS.reduce((m, t) => m + (t === "paciente" ? 1 : p[t].length), 0), 0);
@@ -65,7 +72,7 @@ async function main() {
 
   const inicio = Date.now();
   let prontos = retomados;
-  const partes = await emParalelo(prontuarios, 8, async (prontuario) => {
+  const partes = await emParalelo(prontuarios, 4, async (prontuario) => {
     const anterior = parcial.prontos.get(prontuario.paciente.id);
     if (anterior) return anterior;
     const trocar = () => trocarProntuario(ambiente, rehab ?? semRede, prontuario);

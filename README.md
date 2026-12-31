@@ -18,7 +18,9 @@ Os 17 casos de aceitação (CT-01 a CT-17) são executados de ponta a ponta.
 
 ## Como executar
 
-Requisitos: Docker com Compose, Node.js 22 ou superior e `curl`. Reserve ao menos 5 GB de memória para o Docker.
+Requisitos: Docker com Compose, Node.js 22 ou superior e `curl`. A PoC usa até 7 GiB de memória. No Linux, use o Docker Engine nativo, e não o Docker Desktop (`docker context use default`), e feche os programas pesados antes de começar.
+
+Os contêineres não sobem sozinhos quando o computador liga: rode `npm run poc:subir`, que reaproveita os dados já carregados.
 
 ```bash
 npm ci
