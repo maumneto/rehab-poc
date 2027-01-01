@@ -47,6 +47,10 @@ preparar() {
 
 for n in $LISTA; do
   printf '\n===== %s validadores =====\n' "$n"
+  if npm run -s qp04 -- "${OPCOES[@]}" --ja-medido "$n"; then
+    echo "Já medido."
+    continue
+  fi
   if ! preparar "$n"; then
     echo "A rede com $n validadores não subiu nesta máquina. Se foi por memória, é a limitação prevista no" >&2
     echo "protocolo: ela deve ser declarada. O que já foi medido está guardado." >&2

@@ -8,6 +8,7 @@ import { resumirK6 } from "../src/k6.ts";
 import { COMBINACOES, chaveDe, planejar } from "../src/plano.ts";
 import { lerLinha } from "../src/recursos.ts";
 import { agrupar, estatistica } from "../src/resumir.ts";
+import { esperarPares } from "../src/rede.ts";
 import { Rpc } from "../src/rpc.ts";
 
 describe("plano", () => {
@@ -92,4 +93,14 @@ it("o confirmador avisa na inclusão, acusa a transação revertida e não perde
   await confirmador.parar();
   no.closeAllConnections();
   no.close();
+});
+
+it("espera os validadores se conectarem e, no fim do prazo, diz o que falta", async () => {
+  const respostas = ["0x0", "0x2", "0x2", "0x3"];
+  const no = { chamar: async () => respostas.shift() ?? "0x2" } as unknown as Rpc;
+  await esperarPares(no, 3, 5000, 1);
+  assert.equal(respostas.length, 0);
+  await assert.rejects(esperarPares(no, 3, 20, 1), /deveria ter 3 pares e tem 2/);
+  const fora = { chamar: async () => Promise.reject(new Error("ECONNREFUSED")) } as unknown as Rpc;
+  await assert.rejects(esperarPares(fora, 3, 20, 1), /não responde/);
 });

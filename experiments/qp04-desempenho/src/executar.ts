@@ -15,7 +15,8 @@ import {
   transacoesPorCliente, type Passo,
 } from "./plano.ts";
 import { coletar } from "./recursos.ts";
-import { RESULTADOS, abrirResultados, hashDoCodigo } from "./resultados.ts";
+import { esperarPares } from "./rede.ts";
+import { RESULTADOS, abrirResultados, hashDoCodigo, lerLinhas } from "./resultados.ts";
 import { Rpc } from "./rpc.ts";
 
 const PASTA = path.join(import.meta.dirname, "..");
@@ -65,12 +66,31 @@ function aplicarAtraso(atraso: number): number {
   return rtt;
 }
 
+const arquivoDe = (validadores: number, ensaio: boolean) =>
+  path.join(RESULTADOS, ensaio ? "ensaio" : "oficial", `validadores-${validadores}.ndjson`);
+
+function jaMedido(validadores: number, ensaio: boolean): boolean {
+  const arquivo = arquivoDe(validadores, ensaio);
+  if (!existsSync(arquivo)) return false;
+  const [cabecalho, ...feitas] = lerLinhas(arquivo);
+  if (cabecalho?.codigo !== hashDoCodigo()) return false; // a medição vai acusar a diferença
+  const prontas = new Set(feitas.map(chaveDe));
+  const plano = planejar(validadores, ensaio ? { combinacoes: ENSAIO, repeticoes: 1 } : {});
+  return plano.every((p) => p.repeticao === 0 || prontas.has(chaveDe(p)));
+}
+
 async function main() {
   const { values } = parseArgs({
-    options: { ensaio: { type: "boolean", default: false }, "sem-atraso": { type: "boolean", default: false } },
+    options: {
+      ensaio: { type: "boolean", default: false },
+      "sem-atraso": { type: "boolean", default: false },
+      "ja-medido": { type: "string" },
+    },
   });
   const { ensaio } = values;
   if (values["sem-atraso"] && !ensaio) throw new Error("--sem-atraso só vale com --ensaio");
+  // Para a bateria não recriar uma rede que já foi toda medida: sai com 0 se não falta nada.
+  if (values["ja-medido"]) process.exit(jaMedido(Number(values["ja-medido"]), ensaio) ? 0 : 1);
   if (!ensaio) conferirReferencias();
   if (!existsSync(path.join(GERADOS, "rede.json"))) throw new Error("não há rede; use npm run qp04:bateria");
   const { validadores, periodoSegundos, imagem } = lerJson(path.join(GERADOS, "rede.json"));
@@ -81,8 +101,7 @@ async function main() {
   const usaBanco = plano.some((p) => p.operacao === "leitura-sem-blockchain");
 
   const rpc = new Rpc(BESU);
-  const pares = Number(await rpc.chamar("net_peerCount").catch(() => -1));
-  if (pares !== validadores - 1) throw new Error(`o validador 1 deveria ter ${validadores - 1} pares e tem ${pares}`);
+  await esperarPares(rpc, validadores - 1);
   for (const url of [GATEWAY, ...(usaBanco ? [SEM_BLOCKCHAIN] : [])]) {
     const saude = await fetch(`${url}/health`).catch(() => null);
     if (saude?.status !== 200) throw new Error(`o gateway em ${url} não está pronto`);
@@ -102,7 +121,7 @@ async function main() {
     docker: tentar("docker", "info", "--format", "{{.OperatingSystem}}, {{.ServerVersion}}"),
     node: process.version,
   };
-  const arquivo = path.join(RESULTADOS, ensaio ? "ensaio" : "oficial", `validadores-${validadores}.ndjson`);
+  const arquivo = arquivoDe(validadores, ensaio);
   const { feitas, anotar } = abrirResultados(arquivo, condicoes);
   const prontas = new Set(feitas.map(chaveDe));
   // O aquecimento é repetido a cada início, porque os serviços podem ter sido reiniciados.
