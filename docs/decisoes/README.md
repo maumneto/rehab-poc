@@ -26,12 +26,8 @@ Uma decisão por arquivo. O documento de requisitos fica como foi escrito; quand
 | [020](020-controle-de-nonce.md) | nova | Controle do *nonce* no gateway | — |
 | [021](021-experimento-de-interoperabilidade.md) | P-07 | QP03: três sistemas, JSON proprietário como linha de base | Cap. 5: descrever a linha de base e apresentar o ganho por sistema acrescentado |
 | [022](022-limites-de-memoria.md) | nova | Limites de memória e formato Forest no Besu | Cap. 5: declarar limites e formato na QP04 |
+| [023](023-experimento-de-desempenho.md) | P-08, P-10 | QP04: k6 com auxiliares, `docker stats`, critério clínico e leitura sem blockchain | Cap. 4 e 5: o k6 substitui o Caliper |
 
 A P-09 (latências da QP04) já estava decidida no próprio documento de requisitos.
 
-## Ainda pendentes
-
-| ID | Questão | Necessária até |
-|---|---|---|
-| P-08 | Critério de "aceitável para uso clínico" (RNF4) | antes de rodar a QP04 |
-| P-10 | Ferramenta de carga na blockchain: o Caliper removeu o suporte ao Besu na versão 0.7.0. Opções: fixar a 0.6.0 (conector sem suporte) ou usar k6 com script próprio | M6 |
+Não há questões pendentes do documento de requisitos.

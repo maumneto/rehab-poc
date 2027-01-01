@@ -1,0 +1,21 @@
+{
+  "name": "@rehab/qp04",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "NODE_EXTRA_CA_CERTS=../../infra/generated/tls/ca.crt tsx src/executar.ts",
+    "bateria": "bash bateria.sh",
+    "resumo": "tsx src/resumir.ts",
+    "test": "tsc --noEmit && node --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "ethers": "6.18.0",
+    "tsx": "4.23.16"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "typescript": "5.9.3"
+  }
+}

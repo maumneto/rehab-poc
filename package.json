@@ -13,7 +13,8 @@
     "gateway",
     "tests/acceptance",
     "synthetic-data",
-    "experiments/qp03-interoperabilidade"
+    "experiments/qp03-interoperabilidade",
+    "experiments/qp04-desempenho"
   ],
   "scripts": {
     "poc:subir": "bash infra/scripts/bootstrap.sh",
@@ -31,6 +32,9 @@
     "dados:contas": "npm run contas -w synthetic-data",
     "dados:carregar": "npm run carregar -w synthetic-data --",
     "dados:conferir": "npm run conferir -w synthetic-data",
-    "qp03": "npm start -w experiments/qp03-interoperabilidade --"
+    "qp03": "npm start -w experiments/qp03-interoperabilidade --",
+    "qp04": "npm start -w experiments/qp04-desempenho --",
+    "qp04:bateria": "npm run bateria -w experiments/qp04-desempenho --",
+    "qp04:resumo": "npm run resumo -w experiments/qp04-desempenho --"
   }
 }

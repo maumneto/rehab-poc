@@ -12,7 +12,7 @@ A PoC faz parte da tese de doutorado de Maurício Moreira Neto (MDCC-UFC). **Usa
 - [x] **M3. Segurança e RF6:** OpenBao, TLS, correção e eliminação
 - [x] **M4. Dados e implantação:** Synthea, página web, preparação com um comando e diagrama de implantação
 - [x] **M5. Interoperabilidade (QP03):** três sistemas simulados, linha de base, métricas e `Consent` em FHIR
-- [ ] **M6. Desempenho (QP04)**
+- [ ] **M6. Desempenho (QP04):** programa pronto; falta a medição oficial
 
 Os 17 casos de aceitação (CT-01 a CT-17) são executados de ponta a ponta.
 
@@ -121,6 +121,18 @@ npm run qp03                     # medição completa, com os 100 pacientes
 ```
 
 Os resultados (CSV e `resumo.md`) ficam em `experiments/qp03-interoperabilidade/resultados/`. As definições estão no [protocolo](experiments/qp03-interoperabilidade/PROTOCOLO.md). Se a medição for interrompida, repita o comando: ela continua de onde parou. `--sem-rede` confere só os mapeamentos, sem os serviços.
+
+## Experimento de desempenho (QP04)
+
+Só em Linux x64, com o Docker Engine nativo. **Apaga a rede atual da PoC**, com os dados carregados: cada número de validadores usa uma rede nova.
+
+```bash
+npm run qp04:bateria -- --apagar-rede --ensaio --validadores 10   # a máquina comporta 10?
+npm run qp04:bateria -- --apagar-rede --ensaio                    # ensaio com 4, 7 e 10
+npm run qp04:bateria -- --apagar-rede                             # medição oficial
+```
+
+A medição oficial exige os valores dos estudos em `experiments/qp04-desempenho/referencias.json`. Se for interrompida, repita o comando: ela continua de onde parou. Os resultados ficam em `experiments/qp04-desempenho/resultados/`, e as definições, no [protocolo](experiments/qp04-desempenho/PROTOCOLO.md).
 
 ## Estrutura
 

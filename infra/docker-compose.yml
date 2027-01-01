@@ -128,6 +128,17 @@ services:
     memswap_limit: 320m
     restart: on-failure:5
 
+  # O mesmo gateway, com um banco local no lugar da blockchain, para a comparação da QP04 (ADR 023).
+  gateway-sem-blockchain:
+    extends: gateway
+    profiles: !override [qp04]
+    environment:
+      REHAB_SEM_BLOCKCHAIN: /dados/controle.db
+    ports: !override ["127.0.0.1:3001:3000"]
+    # Em disco, e não em tmpfs, para que gravar tenha o custo real.
+    volumes:
+      - ./generated/qp04/sem-blockchain:/dados
+
 networks:
   app: {}
   # Só tráfego entre validadores, para que a latência da QP04 afete apenas o consenso.

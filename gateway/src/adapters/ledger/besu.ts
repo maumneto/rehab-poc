@@ -91,14 +91,18 @@ export class BesuLedger implements LedgerPort {
   private readonly nonces: NonceQueue;
 
   private readonly receiptTimeoutMs: number;
+  private readonly chainId: number;
 
   constructor(options: BesuOptions) {
+    this.chainId = options.chainId;
     this.receiptTimeoutMs = options.receiptTimeoutMs ?? 30_000;
     this.provider = new JsonRpcProvider(options.url, options.chainId, {
       staticNetwork: true,
       // Desliga o cache do ethers: toda decisão de acesso precisa vir do contrato (DA5).
       cacheTimeout: -1,
       pollingInterval: 100,
+      // Agrupa só o que é pedido no mesmo instante, sem esperar 10 ms por mais.
+      batchStallTime: 0,
     });
     this.nonces = new NonceQueue((address) => this.provider.getTransactionCount(address, "pending"));
     const { ConsentContract, AuditContract, ResourceRegistry } = options.contracts;
@@ -315,17 +319,24 @@ export class BesuLedger implements LedgerPort {
     try {
       // Reverte aqui, sem gastar um bloco, se o contrato recusar a operação.
       const gas = await fn.estimateGas(...args);
-      const transaction = await this.nonces.send(signer.address, (nonce) =>
-        fn.send(...args, {
+      const data = contract.interface.encodeFunctionData(method, args);
+      // Assinada aqui, e não pelo fn.send() do ethers, que faz cinco consultas ao nó por transação e
+      // limitava o gateway a cerca de 20 por segundo.
+      const hash = await this.nonces.send(signer.address, async (nonce) => {
+        const signed = await signer.signTransaction({
+          type: 0,
+          chainId: this.chainId,
+          to: contract.target as string,
+          data,
           nonce,
           // Folga para o caso de outra transação mudar o estado entre a estimativa e a execução.
           gasLimit: gas * 2n,
           gasPrice: 0n,
-          type: 0,
-        }),
-      );
+        });
+        return (await this.provider.send("eth_sendRawTransaction", [signed])) as string;
+      });
       try {
-        return await this.receiptOf(transaction.hash);
+        return await this.receiptOf(hash);
       } catch (error) {
         this.nonces.forget(signer.address);
         throw error;

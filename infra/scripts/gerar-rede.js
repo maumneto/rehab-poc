@@ -90,6 +90,10 @@ function compose(total) {
         "--min-gas-price=0",
         "--rpc-http-enabled",
         "--rpc-http-host=0.0.0.0",
+        // O padrão, 80, recusaria parte dos clientes da QP04: mediria a porta de entrada, e não a rede.
+        "--rpc-http-max-active-connections=2000",
+        // O gateway audita com uma só conta, e o padrão, 200 pendentes por conta, recusaria eventos.
+        "--tx-pool-max-future-by-sender=5000",
         "--rpc-http-api=ETH,NET,WEB3,QBFT,TXPOOL",
         "--host-allowlist=*",
       ],

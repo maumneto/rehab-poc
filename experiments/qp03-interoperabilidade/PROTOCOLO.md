@@ -106,3 +106,9 @@ O instrumento que lê os itens é separado dos mapeamentos, e um teste confirma 
 - Limites da métrica 2 declarados, depois de testar o validador com defeitos propositais. Ele barra situação, data, número e unidade inválidos e campos obrigatórios ausentes, mas:
   - não conhece os códigos LOINC e SNOMED CT, e por isso **aceita um código inexistente** (só avisa);
   - valida contra o padrão R4 base. O R4 também define um perfil de sinais vitais, que exige a categoria. **Os sinais vitais enviados por B não atendem a esse perfil**, porque B não guarda a categoria.
+
+31/12/2026, depois da medição oficial na máquina de experimentos (100 pacientes, commit `d4c4f2d`). Nada mudou no método nem nos resultados:
+
+- Os limites da métrica 2, antes testados só no ambiente de desenvolvimento, foram conferidos no HAPI FHIR usado na medição. Confirmados: recusa situação, data e unidade inválidas e aceita um código LOINC inexistente.
+- Limite novo: **aceita também um código de idioma inexistente**. O validador do ambiente de desenvolvimento, uma versão reduzida, recusava até idiomas válidos fora de uma lista curta, como o vietnamita (`vi`), e por isso acusava um cadastro perdido que a medição oficial não tem.
+- Os 100% de conformidade significam, portanto, estrutura e valores obrigatórios corretos, e não que todo código exista na terminologia. Nesta medição os códigos vêm do Synthea.

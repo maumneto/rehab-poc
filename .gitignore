@@ -184,6 +184,7 @@ synthetic-data/output/
 
 # Resultados dos experimentos, gerados a cada execução. O resultado oficial é guardado à parte.
 experiments/*/resultados/
+experiments/*/ferramentas/
 
 # Python (Slither, scripts de análise)
 .venv/
