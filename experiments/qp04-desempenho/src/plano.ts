@@ -1,7 +1,7 @@
 // Combinações, repetições e tamanho das execuções, como definidos em PROTOCOLO.md.
 
 export const CLIENTES = [10, 50, 100, 200, 500];
-export const VALIDADORES = [4, 7, 10];
+export const VALIDADORES = [4, 7];
 export const ATRASOS = [0, 20, 50, 100];
 export const REPETICOES = 5;
 const SEMENTE = 2027;

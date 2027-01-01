@@ -71,6 +71,8 @@ function compose(total) {
   const volumes = {};
   for (let i = 1; i <= total; i++) {
     const nome = `besu-validator-${i}`;
+    // O validador 1 também atende o gateway e os clientes da QP04, e consome mais (ADR 022).
+    const limite = i === 1 ? "1400m" : "1100m";
     volumes[nome] = {};
     services[nome] = {
       image: BESU_IMAGE,
@@ -111,8 +113,8 @@ function compose(total) {
         timeout: "3s",
         retries: 24,
       },
-      mem_limit: "800m",
-      memswap_limit: "800m",
+      mem_limit: limite,
+      memswap_limit: limite,
       restart: "on-failure:5",
     };
   }

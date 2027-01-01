@@ -18,7 +18,7 @@ Os 17 casos de aceitação (CT-01 a CT-17) são executados de ponta a ponta.
 
 ## Como executar
 
-Requisitos: Docker com Compose, Node.js 22 ou superior e `curl`. A PoC usa até 7 GiB de memória. No Linux, use o Docker Engine nativo, e não o Docker Desktop (`docker context use default`), e feche os programas pesados antes de começar.
+Requisitos: Docker com Compose, Node.js 22 ou superior e `curl`. A PoC usa até 8,5 GiB de memória. No Linux, use o Docker Engine nativo, e não o Docker Desktop (`docker context use default`), e feche os programas pesados antes de começar.
 
 Os contêineres não sobem sozinhos quando o computador liga: rode `npm run poc:subir`, que reaproveita os dados já carregados.
 
@@ -127,8 +127,7 @@ Os resultados (CSV e `resumo.md`) ficam em `experiments/qp03-interoperabilidade/
 Só em Linux x64, com o Docker Engine nativo. **Apaga a rede atual da PoC**, com os dados carregados: cada número de validadores usa uma rede nova.
 
 ```bash
-npm run qp04:bateria -- --apagar-rede --ensaio --validadores 10   # a máquina comporta 10?
-npm run qp04:bateria -- --apagar-rede --ensaio                    # ensaio com 4, 7 e 10
+npm run qp04:bateria -- --apagar-rede --ensaio                    # ensaio com 4 e 7 validadores
 npm run qp04:bateria -- --apagar-rede                             # medição oficial
 ```
 

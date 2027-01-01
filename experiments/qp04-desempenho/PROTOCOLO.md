@@ -25,7 +25,7 @@ No QBFT, a inclusão em um bloco é definitiva. O custo da blockchain na leitura
 | Fator | Níveis |
 |---|---|
 | Clientes simultâneos | 10, 50, 100, 200, 500 |
-| Validadores | 4, 7, 10 |
+| Validadores | 4 e 7 (ver alterações de 01/01/2027) |
 | Atraso de rede por validador | 0, 20, 50 e 100 ms, com variação de ±10% (tempo de ida e volta ≈ 2 × o atraso) |
 
 - **B1, escalabilidade:** todos os clientes × todos os validadores, sem atraso.
@@ -34,7 +34,7 @@ No QBFT, a inclusão em um bloco é definitiva. O custo da blockchain na leitura
 - A leitura sem blockchain não depende dos validadores nem do atraso, e é medida só na rede de 4 validadores, no bloco B1.
 - O efeito da revogação não depende dos clientes, e é medido uma vez por atraso e número de validadores.
 
-Se a máquina não comportar 10 validadores, ficam 4 e 7, e a limitação é declarada.
+**Limitação declarada:** o documento de requisitos previa também 10 validadores, que não cabem na memória da máquina de experimentos. Uma rede de 4 tolera um validador com falha, e uma de 7, dois.
 
 ## Execução
 
@@ -50,7 +50,8 @@ Se a máquina não comportar 10 validadores, ficam 4 e 7, e a limitação é dec
 
 - **Latência:** média, p50, p95 e p99 de cada execução. Nas tabelas, média e desvio padrão entre as 5 repetições.
 - **Vazão:** operações concluídas com sucesso, divididas pelo tempo entre o primeiro envio e a última conclusão. Com carga fechada, ela é limitada pelo número de clientes, pela pausa e pela latência: **não é a capacidade máxima da rede**.
-- **Erros:** contados e relatados. Nenhuma execução é descartada por ter erros ou valores extremos.
+- **Erros:** contados e relatados. Ter erros ou valores extremos não é motivo para descartar uma execução.
+- **Validade:** se um contêiner parar ou reiniciar, a execução em andamento é descartada, a medição para, e a rede é recriada antes de continuar. É a única causa de descarte.
 - **CPU e memória** de cada contêiner, com `docker stats`, a cada 2 s aproximadamente.
 
 ## O que é "aceitável para uso clínico" (P-08)
@@ -90,3 +91,10 @@ Os valores dos três estudos ficam em [`referencias.json`](referencias.json), co
 - **Conexões ao Besu.** O limite padrão, de 80, recusava parte dos clientes a partir de 100. Passou a 2.000.
 - **Transações pendentes por conta.** O limite padrão, de 200, recusava auditorias do gateway, que usa uma só conta, com 500 clientes. Passou a 5.000.
 - **Gateway.** Ele fazia cinco consultas desnecessárias ao nó por transação e saturava em 22 leituras por segundo. A correção (ADR 020) evita atribuir à blockchain um custo do código do gateway.
+
+01/01/2027, depois de um ensaio na máquina de experimentos e antes de qualquer medição oficial:
+
+- **Validadores: 4 e 7.** Com 10, faltava memória: 11,2 GiB livres para 12,6 GiB exigidos. É a limitação que o protocolo já previa.
+- **Limites de memória.** O validador 1 foi encerrado por falta de memória nas duas redes. Com 4 validadores, isso causou 3.018 erros na leitura com 500 clientes; com 7, 1.230 erros na concessão com 50 ms de atraso. Os limites subiram para 1.400 MB no validador 1 e 1.100 MB nos demais (ADR 022).
+- **HAPI FHIR parado durante a carga.** Ele só valida o que é gravado, e a gravação não é medida. Os recursos lidos são validados e gravados antes.
+- **Reinício de contêiner interrompe a medição.** Antes, ela seguia e gravava um resultado inválido.

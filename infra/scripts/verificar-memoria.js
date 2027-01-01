@@ -2,6 +2,7 @@
 // contêineres ainda podem ocupar, até os seus limites, mais uma folga para o sistema.
 //
 // Uso: node scripts/verificar-memoria.js [--folga <MiB>]   (na pasta infra/)
+// REHAB_MEMORIA_SEM=<serviço>: não conta o limite de um serviço que será parado antes da carga.
 "use strict";
 
 const { execFileSync } = require("node:child_process");
@@ -23,6 +24,10 @@ const memoriaDisponivel = (meminfo) => Number(/^MemAvailable:\s+(\d+) kB/m.exec(
 /** Quanto falta, em MiB; zero ou menos se cabe. */
 const faltam = ({ limites, emUso, folga, disponivel }) =>
   Math.ceil(Math.max(0, limites - emUso) + folga - disponivel);
+
+/** Soma dos limites do docker compose, em MiB. */
+const somarLimites = (services, sem) =>
+  Object.entries(services).reduce((soma, [nome, s]) => soma + (nome === sem ? 0 : Number(s.mem_limit ?? 0)), 0) / MIB;
 
 const docker = (...argumentos) =>
   execFileSync("docker", argumentos, {
@@ -46,7 +51,7 @@ function main() {
       );
     }
     const { services } = JSON.parse(docker("compose", "--profile", "completo", "config", "--format", "json"));
-    limites = Object.values(services).reduce((soma, s) => soma + Number(s.mem_limit ?? 0), 0) / MIB;
+    limites = somarLimites(services, process.env.REHAB_MEMORIA_SEM);
     const ids = docker("compose", "--profile", "completo", "ps", "-q").split("\n").filter(Boolean);
     emUso = ids.length
       ? docker("stats", "--no-stream", "--format", "{{.MemUsage}}", ...ids)
@@ -74,4 +79,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { memoriaEmUso, memoriaDisponivel, faltam };
+module.exports = { memoriaEmUso, memoriaDisponivel, faltam, somarLimites };

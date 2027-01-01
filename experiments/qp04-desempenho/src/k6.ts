@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process";
+import { execFile, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -9,6 +9,7 @@ const SHA256 = "2ae87d976f6cdba17185bdd980d8819a3a98e9092c6f0638cd58272ecefc8b90
 const PASTA = path.join(import.meta.dirname, "..");
 const FERRAMENTAS = path.join(PASTA, "ferramentas");
 const executar = promisify(execFile);
+let emExecucao: ChildProcess | undefined;
 
 export const K6 = `k6 ${VERSAO}`;
 
@@ -64,6 +65,9 @@ export function resumirK6(metricas: any): Medida {
   };
 }
 
+/** Para a carga em andamento, se houver. */
+export const encerrarK6 = () => emExecucao?.kill();
+
 /** Roda um roteiro do k6. `dados` vai para um arquivo, que o roteiro lê pela variável `nome`. */
 export async function rodarK6(
   binario: string,
@@ -80,10 +84,12 @@ export async function rodarK6(
   writeFileSync(entrada, JSON.stringify(dados.valor), { mode: 0o600 });
   const ca = process.env.NODE_EXTRA_CA_CERTS;
   try {
-    const { stderr } = await executar(binario, ["run", "--quiet", "--no-usage-report", path.join(PASTA, "k6", roteiro)], {
+    const execucao = executar(binario, ["run", "--quiet", "--no-usage-report", path.join(PASTA, "k6", roteiro)], {
       env: { ...process.env, ...variaveis, [dados.nome]: entrada, SAIDA: saida, ...(ca ? { SSL_CERT_FILE: path.resolve(ca) } : {}) },
       maxBuffer: 64 * 1024 * 1024,
     });
+    emExecucao = execucao.child;
+    const { stderr } = await execucao;
     const falhas = stderr.split("\n").filter((linha) => linha.includes("falhou"));
     if (falhas.length) console.error(`    ${falhas.length} clientes com falha; a primeira: ${falhas[0]!.slice(0, 300)}`);
   } finally {

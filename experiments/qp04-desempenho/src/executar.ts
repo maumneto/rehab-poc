@@ -1,14 +1,14 @@
-// Mede a rede que está no ar. A bateria com 4, 7 e 10 validadores é feita por bateria.sh.
+// Mede a rede que está no ar. A bateria com 4 e 7 validadores é feita por bateria.sh.
 //
 // Uso: npm run qp04 -- [--ensaio] [--sem-atraso]
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { Cadeia, type Lotes } from "./cadeia.ts";
 import { Confirmador } from "./confirmador.ts";
-import { K6, obterK6, rodarK6, type Medida } from "./k6.ts";
+import { K6, encerrarK6, obterK6, rodarK6, type Medida } from "./k6.ts";
 import { Leitura } from "./leitura.ts";
 import {
   AMOSTRAS_EFEITO, COMBINACOES, SEGUNDOS_LEITURA, SEGUNDOS_VERIFICACAO, VALIDADORES, chaveDe, planejar,
@@ -18,6 +18,7 @@ import { coletar } from "./recursos.ts";
 import { esperarPares } from "./rede.ts";
 import { RESULTADOS, abrirResultados, hashDoCodigo, lerLinhas } from "./resultados.ts";
 import { Rpc } from "./rpc.ts";
+import { ConteinerReiniciou, Vigia } from "./vigia.ts";
 
 const PASTA = path.join(import.meta.dirname, "..");
 const RAIZ = path.join(PASTA, "../..");
@@ -94,7 +95,7 @@ async function main() {
   if (!ensaio) conferirReferencias();
   if (!existsSync(path.join(GERADOS, "rede.json"))) throw new Error("não há rede; use npm run qp04:bateria");
   const { validadores, periodoSegundos, imagem } = lerJson(path.join(GERADOS, "rede.json"));
-  if (!VALIDADORES.includes(validadores)) throw new Error(`a rede tem ${validadores} validadores; o protocolo usa 4, 7 e 10`);
+  if (!VALIDADORES.includes(validadores)) throw new Error(`a rede tem ${validadores} validadores; o protocolo usa ${VALIDADORES.join(" e ")}`);
 
   const combinacoes = (ensaio ? ENSAIO : COMBINACOES).filter((c) => !values["sem-atraso"] || c.atraso === 0);
   const plano = planejar(validadores, ensaio ? { combinacoes, repeticoes: 1 } : {});
@@ -202,8 +203,15 @@ async function main() {
   };
 
   const controlaRede = !values["sem-atraso"];
+  // O validador FHIR só serve à gravação, que não é medida, e ocupa a memória de que os nós Besu precisam.
+  if (controlaRede) execFileSync("docker", ["compose", "stop", "hapi-fhir"], { cwd: path.join(RAIZ, "infra"), stdio: "ignore" });
+  const vigia = controlaRede ? await Vigia.iniciar() : null;
   const limpar = () => {
-    if (controlaRede) netem("clear");
+    try {
+      if (controlaRede) netem("clear");
+    } catch {
+      console.error("Aviso: não consegui remover o atraso de rede; a próxima execução o remove antes de medir.");
+    }
   };
   for (const sinal of ["SIGINT", "SIGTERM"] as const) {
     process.once(sinal, () => {
@@ -217,7 +225,7 @@ async function main() {
   try {
     let atual: number | null = null;
     let rtt: number | null = null;
-    for (const [i, passo] of passos.entries()) {
+    const executarPasso = async (i: number, passo: Passo) => {
       if (controlaRede && atual !== passo.atraso) {
         rtt = aplicarAtraso(passo.atraso);
         atual = passo.atraso;
@@ -229,6 +237,7 @@ async function main() {
       const medida = await medir().finally(() => confirmador.esquecer());
       const recursos = encerrar();
       const segundos = (Date.now() - inicio.getTime()) / 1000;
+      await vigia?.conferir();
       if (passo.repeticao > 0) {
         anotar({ ...passo, validadores, inicio: inicio.toISOString(), segundos, rtt, medida, recursos });
       }
@@ -239,8 +248,18 @@ async function main() {
           `média ${medida.media?.toFixed(0) ?? "—"} ms, p95 ${medida.p95?.toFixed(0) ?? "—"} ms, ` +
           `${medida.vazao.toFixed(1)}/s, ${medida.erros} erros`,
       );
+    };
+    for (const [i, passo] of passos.entries()) {
+      await Promise.race([executarPasso(i, passo), ...(vigia ? [vigia.falha] : [])]);
     }
+  } catch (erro) {
+    // A falha de um passo pode ser só a consequência do reinício: vale a causa.
+    const causa = erro instanceof ConteinerReiniciou ? erro : await vigia?.conferir().then(() => erro, (e) => e) ?? erro;
+    if (causa instanceof ConteinerReiniciou) writeFileSync(path.join(GERADOS, "qp04/refazer"), "");
+    throw causa;
   } finally {
+    vigia?.parar();
+    encerrarK6();
     limpar();
     await confirmador.parar();
   }

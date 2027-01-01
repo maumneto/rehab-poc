@@ -5,7 +5,7 @@ const { execFileSync } = require("node:child_process");
 const { readFileSync } = require("node:fs");
 const path = require("node:path");
 const { it } = require("node:test");
-const { faltam, memoriaDisponivel, memoriaEmUso } = require("../scripts/verificar-memoria.js");
+const { faltam, memoriaDisponivel, memoriaEmUso, somarLimites } = require("../scripts/verificar-memoria.js");
 
 it("lê as medidas do Docker e do Linux", () => {
   assert.equal(memoriaEmUso("512MiB / 600MiB"), 512);
@@ -27,7 +27,13 @@ it("todo serviço tem limite de memória e só reinicia depois de falha", () => 
   assert.equal(compose.match(/^\s+mem_limit: \d+m$/gm)?.length, 5);
   assert.equal(compose.match(/^\s+restart: on-failure:5$/gm)?.length, 5);
   assert.doesNotMatch(compose, /unless-stopped|restart: always/);
-  assert.match(readFileSync(path.join(infra, "scripts/gerar-rede.js"), "utf8"), /mem_limit: "800m"/);
+  assert.match(readFileSync(path.join(infra, "scripts/gerar-rede.js"), "utf8"), /mem_limit: limite/);
+});
+
+it("soma os limites, podendo deixar de fora o serviço que será parado", () => {
+  const services = { "hapi-fhir": { mem_limit: String(2200 * 2 ** 20) }, besu: { mem_limit: String(1100 * 2 ** 20) }, x: {} };
+  assert.equal(somarLimites(services), 3300);
+  assert.equal(somarLimites(services, "hapi-fhir"), 1100);
 });
 
 it("sem acesso ao Docker, avisa e não impede", { skip: process.platform !== "linux" }, () => {

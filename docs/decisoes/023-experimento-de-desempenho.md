@@ -5,7 +5,7 @@
 
 ## Contexto
 
-O documento prevê o Caliper na blockchain e o k6 no gateway, mas o Caliper não suporta o Besu desde a versão 0.7.0. Prevê também Prometheus, Grafana e cAdvisor, que consumiriam memória necessária aos 7 e 10 validadores, e deixa em aberto o critério de uso clínico.
+O documento prevê o Caliper na blockchain e o k6 no gateway, mas o Caliper não suporta o Besu desde a versão 0.7.0. Prevê também Prometheus, Grafana e cAdvisor, que consumiriam memória necessária aos validadores, e deixa em aberto o critério de uso clínico.
 
 ## Decisão
 
@@ -15,7 +15,8 @@ O documento prevê o Caliper na blockchain e o k6 no gateway, mas o Caliper não
 4. A leitura é comparada com a mesma leitura **sem blockchain**, em que um banco SQLite local guarda políticas, registros e auditoria. O gateway ganha para isso outro adaptador da mesma porta (`LedgerPort`).
 5. Cada número de validadores usa uma rede nova, com contratos próprios do experimento.
 6. Dois limites padrão do Besu foram ampliados, porque recusariam carga antes de a rede saturar: conexões RPC (de 80 para 2.000) e transações pendentes por conta (de 200 para 5.000).
-7. As regras ficam no [protocolo](../../experiments/qp04-desempenho/PROTOCOLO.md), registrado antes das medições.
+7. A medição usa 4 e 7 validadores, porque 10 não cabem na memória da máquina. O HAPI FHIR é parado durante a carga, e a medição para se um contêiner reiniciar (revisão de 01/01/2027).
+8. As regras ficam no [protocolo](../../experiments/qp04-desempenho/PROTOCOLO.md), registrado antes das medições.
 
 ## Consequências
 

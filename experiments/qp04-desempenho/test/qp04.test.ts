@@ -10,6 +10,7 @@ import { lerLinha } from "../src/recursos.ts";
 import { agrupar, estatistica } from "../src/resumir.ts";
 import { esperarPares } from "../src/rede.ts";
 import { Rpc } from "../src/rpc.ts";
+import { ConteinerReiniciou, Vigia } from "../src/vigia.ts";
 
 describe("plano", () => {
   it("tem os blocos B1 e B2, com o ponto em comum medido uma vez", () => {
@@ -27,7 +28,7 @@ describe("plano", () => {
     assert.ok(!planejar(7).some((p) => p.operacao === "leitura-sem-blockchain"));
   });
   it("mede a revogação logo depois da concessão das mesmas políticas", () => {
-    const plano = planejar(10);
+    const plano = planejar(7);
     plano.forEach((p, i) => {
       if (p.operacao === "revogacao") assert.equal(chaveDe({ ...p, operacao: "concessao" }), chaveDe(plano[i - 1]!));
     });
@@ -103,4 +104,24 @@ it("espera os validadores se conectarem e, no fim do prazo, diz o que falta", as
   await assert.rejects(esperarPares(no, 3, 20, 1), /deveria ter 3 pares e tem 2/);
   const fora = { chamar: async () => Promise.reject(new Error("ECONNREFUSED")) } as unknown as Rpc;
   await assert.rejects(esperarPares(fora, 3, 20, 1), /não responde/);
+});
+
+it("o vigia acusa o contêiner que reiniciou ou sumiu, e tolera uma consulta que falha", async () => {
+  const antes = new Map([["besu-validator-1", "running 10:15"], ["gateway", "running 10:16"]]);
+  const respostas = [antes, new Error("docker ocupado"), antes, new Map([...antes, ["besu-validator-1", "running 10:26"]])];
+  const vigia = await Vigia.iniciar(async () => {
+    const resposta = respostas.length > 1 ? respostas.shift()! : respostas[0]!;
+    if (resposta instanceof Error) throw resposta;
+    return resposta as Map<string, string>;
+  }, 5);
+  await assert.rejects(vigia.falha, (erro) => erro instanceof ConteinerReiniciou && /besu-validator-1/.test(erro.message));
+  assert.equal(respostas.length, 1);
+  await assert.rejects(vigia.conferir(), ConteinerReiniciou);
+  vigia.parar();
+  let lista = antes;
+  const outro = await Vigia.iniciar(async () => lista, 60_000);
+  await outro.conferir();
+  lista = new Map([["besu-validator-1", "running 10:15"]]);
+  await assert.rejects(outro.conferir(), /gateway/);
+  outro.parar();
 });

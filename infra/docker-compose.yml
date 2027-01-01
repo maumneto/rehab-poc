@@ -2,7 +2,7 @@
 # generated/compose.validadores.json, criado por scripts/gerar-rede.js.
 #
 # Memória (ADR 022): cada serviço tem um teto, sem swap. Se faltar, cai o contêiner, e não o
-# computador. Os tetos somam 7 GiB com 4 validadores.
+# computador. Os tetos somam 8,5 GiB com 4 validadores.
 # Reinício: só depois de uma falha. Ligar o computador não sobe a PoC; use npm run poc:subir.
 name: rehab
 
