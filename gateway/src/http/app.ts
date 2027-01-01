@@ -11,6 +11,7 @@ import {
 import type { AccountPort, AuthPort, FhirPort, KeyPort, LedgerPort, StoragePort } from "../ports.ts";
 import { AuditService } from "../services/audit.ts";
 import { DIRECTORY_TYPES, DirectoryService } from "../services/directory.ts";
+import { ConsentMirror } from "../services/consent-mirror.ts";
 import { ConsentService, type ConsentRequest } from "../services/consents.ts";
 import { ResourceService } from "../services/resources.ts";
 import { registerWeb } from "./web.ts";
@@ -207,6 +208,23 @@ export function buildApp(ports: Ports, options: AppOptions = {}) {
       reply.type(FHIR_JSON).send(directory.get(type, request.params.id)),
     );
   }
+
+  // Espelho das políticas em FHIR. Criar e revogar, só por /consents (ADR 004).
+  const mirror = new ConsentMirror(ledger, accounts);
+  app.get<{ Querystring: { patient?: string } }>("/fhir/Consent", async (request, reply) => {
+    const { patient } = request.query;
+    const own = request.account.reference;
+    if (patient && patient !== own && `Patient/${patient}` !== own) {
+      throw new AppError(403, "forbidden", "só o próprio paciente consulta as suas políticas");
+    }
+    const entry = (await mirror.list(request.account)).map((resource) => ({ resource, search: { mode: "match" } }));
+    return reply
+      .type(FHIR_JSON)
+      .send({ resourceType: "Bundle", type: "searchset", total: entry.length, entry });
+  });
+  app.get<{ Params: { id: string } }>("/fhir/Consent/:id", async (request, reply) =>
+    reply.type(FHIR_JSON).send(await mirror.get(request.account, request.params.id)),
+  );
 
   if (options.webIssuer) registerWeb(app, options.webIssuer);
 

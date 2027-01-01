@@ -32,3 +32,24 @@ it("mantém uma sequência por conta", async () => {
   const send = (address: string) => queue.send(address, async (n) => n);
   assert.deepEqual(await Promise.all([send("a"), send("b"), send("a"), send("b")]), [0, 0, 1, 1]);
 });
+
+it("com a fila em movimento, não consulta o nó a cada envio, mas volta a consultar depois de uma falha", async () => {
+  let asked = 0;
+  const queue = new NonceQueue(async () => {
+    asked++;
+    return 7;
+  });
+  const used = await Promise.all(Array.from({ length: 5 }, () => queue.send("a", async (n) => n)));
+  assert.deepEqual(used, [7, 8, 9, 10, 11]);
+  assert.equal(asked, 1);
+
+  const sent = [1, 2, 3].map((i) =>
+    queue.send("b", async (n) => {
+      if (i === 2) throw new Error("recusada");
+      return n;
+    }),
+  );
+  const results = await Promise.allSettled(sent);
+  assert.deepEqual(results.map((r) => r.status), ["fulfilled", "rejected", "fulfilled"]);
+  assert.equal(asked, 3); // no início e depois da falha
+});

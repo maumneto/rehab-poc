@@ -1,5 +1,9 @@
 # Serviços da PoC que não dependem do número de validadores. Os validadores Besu ficam em
 # generated/compose.validadores.json, criado por scripts/gerar-rede.js.
+#
+# Memória (ADR 022): cada serviço tem um teto, sem swap. Se faltar, cai o contêiner, e não o
+# computador. Os tetos somam 8,5 GiB com 4 validadores.
+# Reinício: só depois de uma falha. Ligar o computador não sobe a PoC; use npm run poc:subir.
 name: rehab
 
 x-ipfs: &ipfs
@@ -9,7 +13,9 @@ x-ipfs: &ipfs
     LIBP2P_FORCE_PNET: "1"
     IPFS_SWARM_KEY_FILE: /config/swarm.key
   networks: [app]
-  restart: unless-stopped
+  mem_limit: 256m
+  memswap_limit: 256m
+  restart: on-failure:5
 
 services:
   ipfs-node-1:
@@ -45,7 +51,9 @@ services:
       - ./generated/tls:/tls:ro
     ports: ["127.0.0.1:8081:8080"]
     networks: [app]
-    restart: unless-stopped
+    mem_limit: 2200m
+    memswap_limit: 2200m
+    restart: on-failure:5
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4
@@ -64,7 +72,9 @@ services:
       - ./generated/keycloak-realm.json:/opt/keycloak/data/import/rehab-realm.json:ro
       - ./generated/tls:/tls:ro
     networks: [app]
-    restart: unless-stopped
+    mem_limit: 700m
+    memswap_limit: 700m
+    restart: on-failure:5
 
   openbao:
     image: openbao/openbao:2.7.4
@@ -76,7 +86,9 @@ services:
       - ./generated/openbao-selo.key:/openbao/selo.key:ro
       - ./generated/tls:/tls:ro
     networks: [app]
-    restart: unless-stopped
+    mem_limit: 256m
+    memswap_limit: 256m
+    restart: on-failure:5
 
   # Sobe com "npm run poc:subir", depois de os contratos serem implantados. Para desenvolver, use
   # "npm run gateway", que roda fora do Docker.
@@ -112,7 +124,20 @@ services:
       interval: 5s
       timeout: 15s
       retries: 24
-    restart: unless-stopped
+    mem_limit: 320m
+    memswap_limit: 320m
+    restart: on-failure:5
+
+  # O mesmo gateway, com um banco local no lugar da blockchain, para a comparação da QP04 (ADR 023).
+  gateway-sem-blockchain:
+    extends: gateway
+    profiles: !override [qp04]
+    environment:
+      REHAB_SEM_BLOCKCHAIN: /dados/controle.db
+    ports: !override ["127.0.0.1:3001:3000"]
+    # Em disco, e não em tmpfs, para que gravar tenha o custo real.
+    volumes:
+      - ./generated/qp04/sem-blockchain:/dados
 
 networks:
   app: {}

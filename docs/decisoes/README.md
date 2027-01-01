@@ -7,7 +7,7 @@ Uma decisão por arquivo. O documento de requisitos fica como foi escrito; quand
 | [001](001-plataforma-blockchain.md) | P-01 | Hyperledger Besu com QBFT | Cap. 5: nomear a plataforma e justificar o QBFT |
 | [002](002-papel-do-servidor-fhir.md) | P-02 | Gateway como fachada FHIR; HAPI só valida | Cap. 4: trocar "armazena" por "expõe e valida" |
 | [003](003-identidade-e-chaves.md) | P-03 | OIDC com contas custodiadas | Cap. 5: declarar; DID como trabalho futuro |
-| [004](004-consent-fhir.md) | P-04 | `Consent` FHIR espelhado, só leitura | — |
+| [004](004-consent-fhir.md) | P-04, P-14 | `Consent` FHIR espelhado, só leitura (M5) | — |
 | [005](005-politica-sem-expiracao.md) | P-05 | Permitida, com aviso | — |
 | [006](006-confianca-no-gateway.md) | P-06 | Gateway confiável | Cap. 5: declarar como premissa |
 | [007](007-cofre-openbao.md) | nova | OpenBao no lugar do HashiCorp Vault | Cap. 5: nomear o OpenBao |
@@ -24,14 +24,10 @@ Uma decisão por arquivo. O documento de requisitos fica como foi escrito; quand
 | [018](018-pagina-web-e-diretorio.md) | P-13 | Página web e diretório de profissionais | — |
 | [019](019-implantacao-em-conteiner.md) | nova | Gateway em contêiner e preparação com um comando | Cap. 4 ou 5: visão de implantação |
 | [020](020-controle-de-nonce.md) | nova | Controle do *nonce* no gateway | — |
+| [021](021-experimento-de-interoperabilidade.md) | P-07 | QP03: três sistemas, JSON proprietário como linha de base | Cap. 5: descrever a linha de base e apresentar o ganho por sistema acrescentado |
+| [022](022-limites-de-memoria.md) | nova | Limites de memória e formato Forest no Besu | Cap. 5: declarar limites e formato na QP04 |
+| [023](023-experimento-de-desempenho.md) | P-08, P-10 | QP04: k6 com auxiliares, `docker stats`, critério clínico e leitura sem blockchain | Cap. 4 e 5: o k6 substitui o Caliper |
 
 A P-09 (latências da QP04) já estava decidida no próprio documento de requisitos.
 
-## Ainda pendentes
-
-| ID | Questão | Necessária até |
-|---|---|---|
-| P-07 | Linha de base da QP03 | M5 |
-| P-08 | Critério de "aceitável para uso clínico" (RNF4) | antes de rodar a QP04 |
-| P-10 | Ferramenta de carga na blockchain: o Caliper removeu o suporte ao Besu na versão 0.7.0. Opções: fixar a 0.6.0 (conector sem suporte) ou usar k6 com script próprio | M6 |
-| P-14 | Marco do espelho `Consent` em FHIR (ADR 004) | M5 |
+Não há questões pendentes do documento de requisitos.

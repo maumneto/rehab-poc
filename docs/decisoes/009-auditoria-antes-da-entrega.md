@@ -17,3 +17,4 @@ Numa leitura permitida, o gateway verifica o compromisso e decifra (passo 8), re
 - Os passos 9 e 10 trocaram de posição na figura e no texto da Seção "Mecanismo de Compartilhamento Controlado pelo Paciente" (Cap. 4).
 - Cada leitura passa a incluir a espera por um bloco, cerca de 1 s com o intervalo do ADR 010. Isso entra na latência ponta a ponta da QP04.
 - Pode existir um registro de acesso cuja entrega falhou depois. A trilha pode ter um evento a mais, nunca um a menos.
+- **Limite conhecido (29/12/2026):** nas gravações, o recurso e o evento de auditoria são duas transações. Se o gateway morrer entre as duas, ou se a rede ficar mais de 30 s sem confirmar a segunda, o recurso pode ficar registrado sem o evento; no segundo caso, a API responde 503 e avisa. Nas leituras isso não ocorre, porque a entrega vem depois do evento. `npm run dados:conferir` encontra esses casos.

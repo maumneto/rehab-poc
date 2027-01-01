@@ -3,8 +3,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# Inclui o gateway, que fica em um perfil separado.
-export COMPOSE_PROFILES=completo
+# Inclui os gateways, que ficam em perfis separados.
+export COMPOSE_PROFILES=completo,qp04
 
 case "${1:-}" in
   "")

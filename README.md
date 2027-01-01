@@ -11,14 +11,16 @@ A PoC faz parte da tese de doutorado de Maurício Moreira Neto (MDCC-UFC). **Usa
 - [x] **M2. Gateway:** API REST, autenticação, cifragem e fluxos de envio, concessão, acesso, auditoria e revogação
 - [x] **M3. Segurança e RF6:** OpenBao, TLS, correção e eliminação
 - [x] **M4. Dados e implantação:** Synthea, página web, preparação com um comando e diagrama de implantação
-- [ ] **M5. Interoperabilidade (QP03)**
-- [ ] **M6. Desempenho (QP04)**
+- [x] **M5. Interoperabilidade (QP03):** três sistemas simulados, linha de base, métricas e `Consent` em FHIR
+- [ ] **M6. Desempenho (QP04):** programa pronto; falta a medição oficial
 
 Os 17 casos de aceitação (CT-01 a CT-17) são executados de ponta a ponta.
 
 ## Como executar
 
-Requisitos: Docker com Compose, Node.js 22 ou superior e `curl`. Reserve ao menos 5 GB de memória para o Docker.
+Requisitos: Docker com Compose, Node.js 22 ou superior e `curl`. A PoC usa até 8,5 GiB de memória. No Linux, use o Docker Engine nativo, e não o Docker Desktop (`docker context use default`), e feche os programas pesados antes de começar.
+
+Os contêineres não sobem sozinhos quando o computador liga: rode `npm run poc:subir`, que reaproveita os dados já carregados.
 
 ```bash
 npm ci
@@ -87,6 +89,7 @@ Todas as rotas exigem token do Keycloak, menos `/health`, `/metrics` e os arquiv
 | `DELETE /fhir/{tipo}/{id}` | Elimina um recurso |
 | `GET /fhir/{tipo}?patient={id}` | Busca, com `_count` e `_offset` |
 | `GET /fhir/Practitioner` e `GET /fhir/RelatedPerson` | Lista quem pode receber acesso |
+| `GET /fhir/Consent` e `GET /fhir/Consent/{id}` | Mostra as políticas do próprio paciente em FHIR, só para leitura |
 | `GET /me` | Mostra quem está conectado |
 | `GET /audit` | Lista os eventos do paciente, com `limit` e `offset` |
 | `GET /health` e `GET /metrics` | Saúde dos serviços e métricas do Prometheus |
@@ -96,7 +99,7 @@ Tipos aceitos: `Patient`, `Observation`, `Condition` e `Encounter`. Os usuários
 ## Testes
 
 ```bash
-npm test             # contratos, gateway, gerador da rede e dados sintéticos; não precisa de Docker
+npm test             # contratos, gateway, gerador da rede, dados sintéticos e mapeamentos da QP03; não precisa de Docker
 npm run coverage     # falha se menos de 90% das funções forem cobertas
 ```
 
@@ -108,6 +111,28 @@ cd contracts && npx hardhat clean && npx hardhat compile && slither . --ignore-c
 
 O Slither aponta o uso de `block.timestamp` (severidade baixa). É esperado: a validade das políticas depende do horário do bloco.
 
+## Experimento de interoperabilidade (QP03)
+
+Com o ambiente no ar (`npm run poc:subir`):
+
+```bash
+npm run qp03 -- --pacientes 3    # ensaio
+npm run qp03                     # medição completa, com os 100 pacientes
+```
+
+Os resultados (CSV e `resumo.md`) ficam em `experiments/qp03-interoperabilidade/resultados/`. As definições estão no [protocolo](experiments/qp03-interoperabilidade/PROTOCOLO.md). Se a medição for interrompida, repita o comando: ela continua de onde parou. `--sem-rede` confere só os mapeamentos, sem os serviços.
+
+## Experimento de desempenho (QP04)
+
+Só em Linux x64, com o Docker Engine nativo. **Apaga a rede atual da PoC**, com os dados carregados: cada número de validadores usa uma rede nova.
+
+```bash
+npm run qp04:bateria -- --apagar-rede --ensaio                    # ensaio com 4 e 7 validadores
+npm run qp04:bateria -- --apagar-rede                             # medição oficial
+```
+
+A medição oficial exige os valores dos estudos em `experiments/qp04-desempenho/referencias.json`. Se for interrompida, repita o comando: ela continua de onde parou. Os resultados ficam em `experiments/qp04-desempenho/resultados/`, e as definições, no [protocolo](experiments/qp04-desempenho/PROTOCOLO.md).
+
 ## Estrutura
 
 ```text
@@ -115,12 +140,11 @@ contracts/       contratos em Solidity, testes e scripts de implantação
 gateway/         API REST (núcleo, portas e adaptadores) e página web
 synthetic-data/  geração, seleção e carga dos pacientes sintéticos
 infra/           Docker Compose, geração da rede e configuração do IPFS
+experiments/     experimentos do Capítulo 5
 scripts/         verificação do ambiente
 tests/           casos de teste de aceitação
 docs/            requisitos e decisões
 ```
-
-As pastas `fhir/` e `experiments/` serão criadas nos marcos correspondentes.
 
 ## Documentação
 

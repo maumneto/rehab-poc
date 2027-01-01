@@ -397,3 +397,28 @@ describe("operação", () => {
     assert.match((await app.inject("/metrics")).body, /rehab_http_request_duration_seconds/);
   });
 });
+
+describe("espelho Consent (ADR 004)", () => {
+  it("mostra as políticas do contrato, só ao próprio paciente e só para leitura", async () => {
+    const { call, grant } = setup();
+    const { body } = await grant("medicoA", ["Observation", "Condition"], { validUntil: "2030-01-01T00:00:00Z" });
+    const id = body.policyId.slice(2);
+
+    const { status, body: consent } = await call("paciente", "GET", `/fhir/Consent/${id}`);
+    assert.equal(status, 200);
+    assert.equal(consent.status, "active");
+    assert.equal(consent.patient.reference, "Patient/paciente");
+    assert.equal(consent.provision.period.end, "2030-01-01T00:00:00.000Z");
+    assert.equal(consent.provision.actor[0].reference.reference, "Practitioner/medico-a");
+    assert.deepEqual(consent.provision.class.map((c: { code: string }) => c.code), ["Observation", "Condition"]);
+
+    assert.equal((await call("medicoA", "GET", `/fhir/Consent/${id}`)).status, 404);
+    assert.equal((await call("medicoA", "GET", "/fhir/Consent?patient=paciente")).status, 403);
+    assert.equal((await call("paciente", "POST", "/fhir/Consent", consent)).status, 404);
+
+    await call("paciente", "DELETE", `/consents/${body.policyId}`);
+    const { body: bundle } = await call("paciente", "GET", "/fhir/Consent?patient=Patient/paciente");
+    assert.equal(bundle.total, 1);
+    assert.equal(bundle.entry[0].resource.status, "inactive");
+  });
+});

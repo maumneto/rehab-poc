@@ -36,13 +36,18 @@ const contratos = load<{
 const cofre = load<{ token: string }>("cofre-gateway.json", "npm run rede:subir");
 const pem = (name: string) => readFileSync(path.join(generated, "tls", name), "utf8");
 
-const ledger = new BesuLedger({
-  url: env.BESU_RPC_URL ?? "http://127.0.0.1:8545",
-  chainId: contratos.chainId,
-  contracts: contratos,
-  gatewayKey: contas.gateway!.privateKey,
-  userKeys: new Map(Object.values(contas).map((conta) => [conta.address, conta.privateKey])),
-});
+// Só para a comparação da QP04 (ADR 023): a mesma aplicação, sem blockchain. O módulo do SQLite só é
+// carregado nesse caso.
+const semBlockchain = env.REHAB_SEM_BLOCKCHAIN;
+const ledger = semBlockchain
+  ? new (await import("./adapters/ledger/sqlite.ts")).SqliteLedger(semBlockchain)
+  : new BesuLedger({
+      url: env.BESU_RPC_URL ?? "http://127.0.0.1:8545",
+      chainId: contratos.chainId,
+      contracts: contratos,
+      gatewayKey: contas.gateway!.privateKey,
+      userKeys: new Map(Object.values(contas).map((conta) => [conta.address, conta.privateKey])),
+    });
 
 const issuer = env.OIDC_ISSUER ?? "https://127.0.0.1:8443/realms/rehab";
 

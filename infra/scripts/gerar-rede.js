@@ -71,10 +71,12 @@ function compose(total) {
   const volumes = {};
   for (let i = 1; i <= total; i++) {
     const nome = `besu-validator-${i}`;
+    // O validador 1 também atende o gateway e os clientes da QP04, e consome mais (ADR 022).
+    const limite = i === 1 ? "1400m" : "1100m";
     volumes[nome] = {};
     services[nome] = {
       image: BESU_IMAGE,
-      environment: { BESU_OPTS: "-Xmx${BESU_HEAP:-512m}" },
+      environment: { BESU_OPTS: "-Xmx${BESU_HEAP:-256m}", MALLOC_ARENA_MAX: "2" },
       command: [
         "--data-path=/opt/besu/data",
         "--genesis-file=/config/genesis.json",
@@ -84,9 +86,16 @@ function compose(total) {
         "--nat-method=NONE",
         `--p2p-host=${ipDoValidador(i)}`,
         "--sync-mode=FULL",
+        // O formato padrão, Bonsai, mantém caches do estado que passam de 1 GB por nó (ADR 022).
+        "--data-storage-format=FOREST",
+        "--Xplugin-rocksdb-cache-capacity=33554432",
         "--min-gas-price=0",
         "--rpc-http-enabled",
         "--rpc-http-host=0.0.0.0",
+        // O padrão, 80, recusaria parte dos clientes da QP04: mediria a porta de entrada, e não a rede.
+        "--rpc-http-max-active-connections=2000",
+        // O gateway audita com uma só conta, e o padrão, 200 pendentes por conta, recusaria eventos.
+        "--tx-pool-max-future-by-sender=5000",
         "--rpc-http-api=ETH,NET,WEB3,QBFT,TXPOOL",
         "--host-allowlist=*",
       ],
@@ -104,7 +113,9 @@ function compose(total) {
         timeout: "3s",
         retries: 24,
       },
-      restart: "unless-stopped",
+      mem_limit: limite,
+      memswap_limit: limite,
+      restart: "on-failure:5",
     };
   }
   return { services, volumes };

@@ -1,0 +1,42 @@
+{
+  "instrucoes": "Preencher antes da medição oficial, com os valores publicados. Latências em milissegundos, vazão em transações por segundo. Use null no que o estudo não relata e explique em 'observacao'.",
+  "estudos": [
+    {
+      "chave": "george2022quorum",
+      "titulo": "A Patient-Centric Interoperable, Quorum-based Healthcare System for Sharing Clinical Data",
+      "doi": "10.1109/ICONAT53423.2022.9725924",
+      "plataforma": "Quorum",
+      "nos": null,
+      "carga": null,
+      "medidas": [],
+      "observacao": null
+    },
+    {
+      "chave": "ferreira2025mcpfhir",
+      "titulo": "Blockchain Integration for Trust and Consent Management in MCP-Enabled FHIR Systems",
+      "doi": "10.1109/ICDLT66400.2025.11466653",
+      "plataforma": "Cadeia permissionada com DIDs e VCs",
+      "nos": null,
+      "carga": null,
+      "medidas": [],
+      "observacao": null
+    },
+    {
+      "chave": "prayitno2025pqc",
+      "titulo": "Hybrid Post-Quantum Cryptography (PQC) for Patient-Centric EHR",
+      "doi": "10.1109/ISRITI68345.2025.11393211",
+      "plataforma": "Ethereum (Proof of Authority) com IPFS",
+      "nos": null,
+      "carga": null,
+      "medidas": [],
+      "observacao": null
+    }
+  ],
+  "exemploDeMedida": {
+    "operacao": "concessao",
+    "latenciaMediaMs": 0,
+    "vazaoTps": 0,
+    "clientes": 0,
+    "onde": "Tabela X, p. Y"
+  }
+}
