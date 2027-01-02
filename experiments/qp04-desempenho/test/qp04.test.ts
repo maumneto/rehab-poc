@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, it } from "node:test";
@@ -7,7 +8,7 @@ import { Confirmador } from "../src/confirmador.ts";
 import { resumirK6 } from "../src/k6.ts";
 import { COMBINACOES, chaveDe, planejar } from "../src/plano.ts";
 import { lerLinha } from "../src/recursos.ts";
-import { agrupar, estatistica } from "../src/resumir.ts";
+import { agrupar, classificar, comparar, estatistica } from "../src/resumir.ts";
 import { esperarPares } from "../src/rede.ts";
 import { Rpc } from "../src/rpc.ts";
 import { ConteinerReiniciou, Vigia } from "../src/vigia.ts";
@@ -124,4 +125,19 @@ it("o vigia acusa o contêiner que reiniciou ou sumiu, e tolera uma consulta que
   lista = new Map([["besu-validator-1", "running 10:15"]]);
   await assert.rejects(outro.conferir(), /gateway/);
   outro.parar();
+});
+
+it("classifica a latência diante dos estudos, na condição fixada no protocolo", () => {
+  assert.deepEqual([300, 340, 341, 5200, 5201].map((v) => classificar(v, [5200, 340, 730])), [
+    "melhor", "melhor", "dentro da faixa", "dentro da faixa", "pior",
+  ]);
+  const { estudos } = JSON.parse(readFileSync(new URL("../referencias.json", import.meta.url), "utf8"));
+  const grupo = (validadores: number, clientes: number, media: number) =>
+    ({ operacao: "concessao", validadores, clientes, atraso: 0, valores: { media: { media, desvio: null } } }) as any;
+  const linhas = comparar([grupo(4, 500, 100), grupo(7, 500, 1365)], estudos);
+  assert.deepEqual(linhas.map((l) => [l.operacao, l.menor, l.maior, l.resultado]), [
+    ["concessao", 340, 5200, "dentro da faixa"],
+    ["revogacao", 360, 5300, null],
+    ["efeito-da-revogacao", 1800, 1840, null],
+  ]);
 });

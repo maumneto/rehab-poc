@@ -1,5 +1,5 @@
 // Reúne as execuções em CSV e em um resumo. Uso: npm run qp04:resumo -- [--ensaio]
-import { existsSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -53,6 +53,34 @@ export function agrupar(execucoes: Execucao[]): Grupo[] {
     .sort((a, b) => a.operacao.localeCompare(b.operacao) || a.validadores - b.validadores || a.atraso - b.atraso || a.clientes - b.clientes);
 }
 
+/** Condição da REHAB mais próxima da dos estudos, em nós e em carga, fixada no protocolo. */
+const CONDICAO: Record<string, { validadores: number; clientes: number; atraso: number }> = {
+  concessao: { validadores: 7, clientes: 500, atraso: 0 },
+  revogacao: { validadores: 7, clientes: 500, atraso: 0 },
+  "efeito-da-revogacao": { validadores: 4, clientes: 100, atraso: 0 },
+};
+
+export function classificar(latencia: number, estudos: number[]): "melhor" | "dentro da faixa" | "pior" {
+  if (latencia <= Math.min(...estudos)) return "melhor";
+  return latencia <= Math.max(...estudos) ? "dentro da faixa" : "pior";
+}
+
+/** Uma linha por operação que tem equivalente nos estudos. */
+export function comparar(grupos: Grupo[], estudos: { estudo: string; medidas: { operacao: string; latenciaMs: number }[] }[]) {
+  return Object.entries(CONDICAO).map(([operacao, c]) => {
+    const deles = estudos.flatMap((e) => e.medidas.filter((m) => m.operacao === operacao).map((m) => ({ ...m, estudo: e.estudo })));
+    const valores = deles.map((m) => m.latenciaMs);
+    const rehab = grupos.find(
+      (g) => g.operacao === operacao && g.validadores === c.validadores && g.clientes === c.clientes && g.atraso === c.atraso,
+    )?.valores.media;
+    return {
+      operacao, ...c, rehab: rehab ?? null, menor: Math.min(...valores), maior: Math.max(...valores),
+      estudos: [...new Set(deles.map((m) => m.estudo))],
+      resultado: rehab ? classificar(rehab.media, valores) : null,
+    };
+  });
+}
+
 const csv = (linhas: (string | number | null)[][]) => `${linhas.map((l) => l.map((v) => v ?? "").join(",")).join("\n")}\n`;
 const tabela = ([cabecalho, ...linhas]: (string | number)[][]) =>
   [cabecalho!, cabecalho!.map(() => "---"), ...linhas].map((l) => `| ${l.join(" | ")} |`).join("\n");
@@ -101,6 +129,7 @@ function main() {
       const [a, b] = [com?.valores.media, sem.valores.media];
       return [sem.clientes, comDesvio(a ?? null), comDesvio(b), a && b ? `${numero(a.media - b.media)} ms` : "—"];
     });
+  const { estudos } = JSON.parse(readFileSync(path.join(import.meta.dirname, "../referencias.json"), "utf8"));
   escrever(
     "resumo.md",
     `# Resultado do experimento de desempenho (QP04)
@@ -120,6 +149,18 @@ ${tabela([
 ## Custo da blockchain na leitura
 
 ${custo.length ? tabela([["Clientes", "Com blockchain (média)", "Sem blockchain (média)", "Diferença"], ...custo]) : "Sem medidas da leitura sem blockchain."}
+
+## Comparação com os estudos (P-08)
+
+Latência média da REHAB, em ms, na condição mais próxima da dos estudos. O que limita cada comparação está em [referencias.json](../../referencias.json).
+
+${tabela([
+  ["Operação", "Condição da REHAB", "REHAB", "Menor dos estudos", "Maior dos estudos", "Estudos", "Resultado"],
+  ...comparar(grupos, estudos).map((c) => [
+    c.operacao, `${c.validadores} validadores, ${c.clientes} clientes, sem atraso`, comDesvio(c.rehab), numero(c.menor), numero(c.maior),
+    c.estudos.join("; "), c.resultado ?? "sem medida",
+  ]),
+])}
 
 ## Ambiente
 

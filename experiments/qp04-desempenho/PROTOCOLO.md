@@ -56,10 +56,10 @@ No QBFT, a inclusão em um bloco é definitiva. O custo da blockchain na leitura
 
 ## O que é "aceitável para uso clínico" (P-08)
 
-O critério é a comparação com os estudos da revisão: George et al. (2022), Ferreira et al. (2025) e Prayitno et al. (2025). Para cada operação que tenha equivalente em algum deles:
+O critério é a comparação com os estudos da revisão: George e Chacko (2022), Ferreira et al. (2025) e Prayitno et al. (2025). Para cada operação que tenha equivalente em algum deles:
 
-1. usa-se a condição da REHAB mais próxima da do estudo em nós e em carga;
-2. a latência média da REHAB é **comparável ou melhor** se não passar do maior valor médio relatado nos estudos, e **pior** se passar;
+1. usa-se a condição da REHAB mais próxima da do estudo em nós e em carga: 7 validadores e 500 clientes para concessão e revogação, e 4 validadores para o efeito da revogação, sempre sem atraso;
+2. a latência média da REHAB é **melhor** se não passar do menor valor relatado nos estudos, fica **dentro da faixa** se estiver entre o menor e o maior, e é **pior** se passar do maior;
 3. a vazão é relatada, mas só comparada quando o estudo também usar carga fechada;
 4. operação sem equivalente é relatada sem julgamento.
 
@@ -81,7 +81,10 @@ Os valores dos três estudos ficam em [`referencias.json`](referencias.json), co
 - **A carga fechada** subestima o que ocorreria com chegadas independentes dos clientes.
 - **O gateway é um único processo,** com limite de memória (ADR 022). A 500 clientes, ele pode ser o gargalo, e não a blockchain.
 - **O SQLite é uma linha de base favorável:** não tem servidor nem replicação. O custo medido da blockchain é, portanto, um limite superior.
-- **Os estudos de comparação** usaram outras plataformas, máquinas e cargas.
+- **Os estudos de comparação** usaram outras plataformas, máquinas e cargas:
+  - George e Chacko (2022) usam Raft, que não tolera validadores maliciosos, e uma carga várias vezes maior que a daqui;
+  - Prayitno et al. (2025) usam blocos de 2 s, contra 1 s aqui, o que favorece a REHAB no efeito da revogação;
+  - Ferreira et al. (2025) chamam os próprios resultados de ilustrativos, informam a mediana e não dizem a plataforma nem o número de nós.
 
 ## Alterações
 
@@ -98,3 +101,9 @@ Os valores dos três estudos ficam em [`referencias.json`](referencias.json), co
 - **Limites de memória.** O validador 1 foi encerrado por falta de memória nas duas redes. Com 4 validadores, isso causou 3.018 erros na leitura com 500 clientes; com 7, 1.230 erros na concessão com 50 ms de atraso. Os limites subiram para 1.400 MB no validador 1 e 1.100 MB nos demais (ADR 022).
 - **HAPI FHIR parado durante a carga.** Ele só valida o que é gravado, e a gravação não é medida. Os recursos lidos são validados e gravados antes.
 - **Reinício de contêiner interrompe a medição.** Antes, ela seguia e gravava um resultado inválido.
+
+02/01/2027, depois de dois ensaios e antes de qualquer medição oficial:
+
+- **Valores dos estudos preenchidos**, com tabela e página. Só concessão, revogação e efeito da revogação têm equivalente.
+- **Critério em três níveis.** O anterior aceitava qualquer latência até o maior valor dos estudos, de mais de 5 s, obtido em uma máquina que recebia mais transações do que processava. Seria atendido quase por definição. O novo separa quem supera todos os estudos de quem só fica na faixa deles. A mudança foi feita já com os ensaios conhecidos, e só torna o critério mais exigente.
+- **Condições de comparação fixadas**, uma por operação, para não serem escolhidas depois dos resultados.

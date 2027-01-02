@@ -1,42 +1,112 @@
 {
-  "instrucoes": "Preencher antes da medição oficial, com os valores publicados. Latências em milissegundos, vazão em transações por segundo. Use null no que o estudo não relata e explique em 'observacao'.",
+  "instrucoes": "Valores publicados, conferidos nos artigos em 02/01/2027, antes da medição oficial. Latências em milissegundos, vazão em transações por segundo. null: o estudo não relata.",
   "estudos": [
     {
       "chave": "george2022quorum",
+      "estudo": "George e Chacko (2022)",
       "titulo": "A Patient-Centric Interoperable, Quorum-based Healthcare System for Sharing Clinical Data",
       "doi": "10.1109/ICONAT53423.2022.9725924",
-      "plataforma": "Quorum",
-      "nos": null,
-      "carga": null,
-      "medidas": [],
-      "observacao": null
+      "plataforma": "Quorum com consenso Raft",
+      "nos": 10,
+      "carga": "9.000 transações; taxa média de envio de 1.687 a 2.998 por segundo, conforme a máquina",
+      "medidas": [
+        {
+          "operacao": "concessao",
+          "latenciaMs": 5200,
+          "estatistica": "média",
+          "vazaoTps": 1275,
+          "clientes": null,
+          "onde": "Tabela II, p. 5",
+          "condicao": "AWS c5.2xlarge"
+        },
+        {
+          "operacao": "concessao",
+          "latenciaMs": 730,
+          "estatistica": "média",
+          "vazaoTps": 1633,
+          "clientes": null,
+          "onde": "Tabela II, p. 5",
+          "condicao": "AWS c5.9xlarge"
+        },
+        {
+          "operacao": "concessao",
+          "latenciaMs": 340,
+          "estatistica": "média",
+          "vazaoTps": 2004,
+          "clientes": null,
+          "onde": "Tabela II, p. 5",
+          "condicao": "AWS c5.18xlarge"
+        },
+        {
+          "operacao": "revogacao",
+          "latenciaMs": 5300,
+          "estatistica": "média",
+          "vazaoTps": 1265,
+          "clientes": null,
+          "onde": "Tabela III, p. 5",
+          "condicao": "AWS c5.2xlarge"
+        },
+        {
+          "operacao": "revogacao",
+          "latenciaMs": 780,
+          "estatistica": "média",
+          "vazaoTps": 1765,
+          "clientes": null,
+          "onde": "Tabela III, p. 5",
+          "condicao": "AWS c5.9xlarge"
+        },
+        {
+          "operacao": "revogacao",
+          "latenciaMs": 360,
+          "estatistica": "média",
+          "vazaoTps": 2008,
+          "clientes": null,
+          "onde": "Tabela III, p. 5",
+          "condicao": "AWS c5.18xlarge"
+        }
+      ],
+      "observacao": "O Raft não tolera validadores maliciosos, e o QBFT tolera. Na c5.2xlarge, a taxa de envio supera a processada. A Tabela IV relata 4,93 s (concessão) e 4,99 s (revogação) na c5.2xlarge, em outra análise; não entra, por repetir a condição."
     },
     {
       "chave": "ferreira2025mcpfhir",
+      "estudo": "Ferreira et al. (2025)",
       "titulo": "Blockchain Integration for Trust and Consent Management in MCP-Enabled FHIR Systems",
       "doi": "10.1109/ICDLT66400.2025.11466653",
-      "plataforma": "Cadeia permissionada com DIDs e VCs",
+      "plataforma": "Blockchain permissionada, sem produto informado",
       "nos": null,
-      "carga": null,
-      "medidas": [],
-      "observacao": null
+      "carga": "300 requisições, 75 por configuração",
+      "medidas": [
+        {
+          "operacao": "efeito-da-revogacao",
+          "latenciaMs": 1800,
+          "estatistica": "mediana",
+          "vazaoTps": null,
+          "clientes": null,
+          "onde": "Tabela 3, p. 7 do PDF"
+        }
+      ],
+      "observacao": "A tabela tem o título 'Illustrative results', e o valor é mediana. A latência de ponta a ponta (870 ms, mediana) inclui um modelo de linguagem e não equivale à leitura; o acréscimo relatado sobre o OAuth2/UMA é de 90 ms."
     },
     {
       "chave": "prayitno2025pqc",
+      "estudo": "Prayitno et al. (2025)",
       "titulo": "Hybrid Post-Quantum Cryptography (PQC) for Patient-Centric EHR",
       "doi": "10.1109/ISRITI68345.2025.11393211",
-      "plataforma": "Ethereum (Proof of Authority) com IPFS",
-      "nos": null,
-      "carga": null,
-      "medidas": [],
-      "observacao": null
+      "plataforma": "Ethereum com Proof of Authority (Geth 1.13) e IPFS",
+      "nos": 4,
+      "carga": "testes de carga com 50, 200 e 1.000 clientes; o artigo não diz qual vale para a revogação",
+      "medidas": [
+        {
+          "operacao": "efeito-da-revogacao",
+          "latenciaMs": 1840,
+          "estatistica": "média",
+          "vazaoTps": null,
+          "clientes": null,
+          "onde": "Tabela V, p. 838",
+          "condicao": "configuração Hybrid, a proposta pelo estudo"
+        }
+      ],
+      "observacao": "Blocos a cada 2 s, contra 1 s na REHAB. A vazão não é usada: 91,2 req/s na Tabela V e cerca de 475 na Figura 2."
     }
-  ],
-  "exemploDeMedida": {
-    "operacao": "concessao",
-    "latenciaMediaMs": 0,
-    "vazaoTps": 0,
-    "clientes": 0,
-    "onde": "Tabela X, p. Y"
-  }
+  ]
 }
